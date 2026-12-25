@@ -6,8 +6,8 @@
 .const NPROG=8
 mus_init: {
         // the SID clock is faster at 60 Hz: frequencies x 247/256 to keep the pitch
-        lda norme
-        bne !fin+
+        lda is_pal
+        bne !done+
         ldy #95
 !:      lda freql,y
         sta ml
@@ -22,7 +22,7 @@ mus_init: {
         sta freqh,y
         dey
         bpl !-
-!fin:
+!done:
         ldx #$18
         lda #0
 !:      sta $d400,x
@@ -33,7 +33,7 @@ mus_init: {
         lda #$86                 // voices 2 and 3 through the filter, moderate resonance
         sta $d417
         lda #12
-        jsr aleamod
+        jsr rand_mod
         sta mkey
         jsr compose
         lda #0
@@ -48,7 +48,7 @@ mus_init: {
 // new chord sequence, new patterns (also called every 32 bars, from the IRQ: kept short, ~3,000 cycles)
 compose: {
         lda #NPROG
-        jsr aleamod
+        jsr rand_mod
         asl
         asl
         tax
@@ -60,7 +60,7 @@ compose: {
         cpy #4
         bne !-
         // bass: one rhythm out of 4
-        jsr alea
+        jsr rand
         and #3
         asl
         asl
@@ -68,13 +68,13 @@ compose: {
         asl
         tax
         ldy #0
-!:      lda basses,x
+!:      lda bass_pats,x
         sta barpat,y
         inx
         iny
         cpy #16
         bne !-
-        jsr alea
+        jsr rand
         and #3
         asl
         asl
@@ -82,83 +82,83 @@ compose: {
         asl
         tax
         ldy #0
-!:      lda arps,x
+!:      lda arp_pats,x
         sta arppat,y
         inx
         iny
         cpy #16
         bne !-
-        jsr alea
+        jsr rand
         and #3
         asl
         asl
         tax
         ldy #0
-!:      lda ordres,x
+!:      lda arp_orders,x
         sta arpseq,y
         inx
         iny
         cpy #4
         bne !-
-        jsr alea
+        jsr rand
         and #1
         tax
-        lda ondes,x
+        lda waves,x
         sta leadw
-        jsr alea
+        jsr rand
         and #3
         tax
-        lda vitarp,x
+        lda arp_speed,x
         sta arpv
         // melody: two 16-step phrases; strong beats on the chord, weak beats by neighbouring degrees
         ldx #0
         lda #4
         sta mt2                  // previous degree
-!phrase: jsr alea
+!phrase: jsr rand
         and #7
         asl
         tay
-        lda rythmes,y
+        lda rhythms,y
         sta mt0
-        lda rythmes+1,y
+        lda rhythms+1,y
         sta mt1
-!pas:   lda #0
+!step:  lda #0
         asl mt1
         rol mt0
-        bcc !rien+
+        bcc !none+
         txa
         and #3
-        bne !faible+
-        jsr alea
+        bne !weak+
+        jsr rand
         and #7
         tay
-        lda forts,y
-        bne !mis+
-!faible: jsr alea
+        lda strong_deg,y
+        bne !set+
+!weak:  jsr rand
         lsr
         lda mt2
-        bcs !haut+
+        bcs !up+
         sbc #0                   // C=0: -1
         cmp #1
-        bcs !mis+
+        bcs !set+
         lda #2
-        bne !mis+
-!haut:  adc #0                   // C=1: +1
+        bne !set+
+!up:    adc #0                   // C=1: +1
         cmp #11
-        bcc !mis+
+        bcc !set+
         lda #8
-!mis:   sta mt2
-!rien:  sta motif,x
+!set:   sta mt2
+!none:  sta pattern,x
         inx
         txa
         and #15
-        bne !pas-
+        bne !step-
         cpx #32
         bne !phrase-
         rts
 }
 
-mus_joue: {
+mus_play: {
         inc mtick
         lda mtick
         cmp #TEMPO-2
@@ -169,7 +169,7 @@ mus_joue: {
         bne !+
         lda #0
         sta mtick
-        jsr declenche
+        jsr trigger
 !:      jmp modulations
 }
 
@@ -180,7 +180,7 @@ prepare: {
         adc #1
         and #15
         sta mnext
-        bne !meme+
+        bne !same+
         ldx mbars
         inx
         txa
@@ -198,60 +198,60 @@ prepare: {
         lda prog,y
         sta mchord
         stx mbars
-!meme:  ldx mnext
+!same:  ldx mnext
         lda #0
         sta ev1
         sta ev2
         sta ev3
         sta evh
         // voice 1: snare, else bass drum, else bass (with or without hi-hat)
-        lda mniv
+        lda mlevel
         and #16
-        beq !gc+
+        beq !kick+
         txa
         and #7
         cmp #4
-        beq !cc+
+        beq !snare+
         lda mbars                // drum roll at the end of an 8-bar phrase
         and #7
         cmp #7
-        bne !gc+
+        bne !kick+
         cpx #13
-        bcc !gc+
-!cc:    lda #$82
-        bne !mis+
-!gc:    txa
+        bcc !kick+
+!snare: lda #$82
+        bne !set+
+!kick:  txa
         and #3
-        bne !basse+
-        lda mniv
+        bne !bass+
+        lda mlevel
         lsr
-        bcc !basse+
+        bcc !bass+
         lda #$81
-        bne !mis+
-!basse: txa
+        bne !set+
+!bass:  txa
         and #3
         cmp #2
         bne !+
-        lda mniv
+        lda mlevel
         and #32
         sta evh
-!:      lda mniv
+!:      lda mlevel
         and #2
         beq !+
         lda barpat,x
-        bne !mis+
+        bne !set+
 !:      lda evh
         beq !v2+
         lda #$83                 // hi-hat alone
-!mis:   sta ev1
-!v2:    lda mniv
+!set:   sta ev1
+!v2:    lda mlevel
         and #4
         beq !v3+
         lda arppat,x
         sta ev2
-!v3:    lda mniv
+!v3:    lda mlevel
         and #8
-        beq !coupe+
+        beq !cut+
         lda mbars
         and #3
         cmp #3
@@ -259,9 +259,9 @@ prepare: {
         bcc !+
         ora #16
 !:      tay
-        lda motif,y
+        lda pattern,y
         sta ev3
-!coupe: lda ev1
+!cut:   lda ev1
         beq !+
         lda #0
         sta $d404
@@ -282,7 +282,7 @@ prepare: {
 !:      rts
 }
 
-declenche: {
+trigger: {
         lda mnext
         sta mstep
         lda ev1
@@ -290,35 +290,35 @@ declenche: {
         ldx #0
         stx age1
         cmp #$80
-        bcc !basse+
+        bcc !bass+
         and #3
         tax
         inx                      // 2 bass drum, 3 snare, 4 hi-hat
         stx inst1
-        lda adbat-2,x
+        lda drum_ad-2,x
         sta $d405
-        lda srbat-2,x
+        lda drum_sr-2,x
         sta $d406
         cpx #4
         beq !v2+
         lda #7
-        sta battement
+        sta beat
         bne !v2+
-!basse: // 1 = root, 2 = octave, 3 = fifth
+!bass:  // 1 = root, 2 = octave, 3 = fifth
         tay
         lda mchord
         clc
-        adc bdeg-1,y
+        adc bass_deg-1,y
         tax
-        lda gamme,x
+        lda scale_notes,x
         clc
         adc mkey
         adc #19
         tax
         lda freqh,x
-        sta fbasse+1
+        sta fbass+1
         lda freql,x
-        sta fbasse
+        sta fbass
         lda #$0a
         sta $d405
         lda #$79
@@ -334,7 +334,7 @@ declenche: {
         lda #$41
         sta $d40b
 !v3:    lda ev3
-        beq !fin+
+        beq !done+
         // melody: degree above the chord (low chords folded up)
         lda mchord
         cmp #4
@@ -345,7 +345,7 @@ declenche: {
         clc
         adc #6                   // -1 + 7: never negative
         tax
-        lda gamme,x
+        lda scale_notes,x
         clc
         adc mkey
         adc #43
@@ -364,7 +364,7 @@ declenche: {
         sta $d412
         lda #1
         sta inst3
-!fin:   rts
+!done:  rts
 }
 
 // on every frame
@@ -386,31 +386,31 @@ modulations: {
         bne !+
         dec age1
 !:      dex
-        bne !bat+
+        bne !drum+
         cpy #0                   // bass: first frame is noise when there is a hi-hat
-        bne !son+
+        bne !tone+
         lda evh
-        beq !son+
+        beq !tone+
         lda #$d0
         sta $d401
         lda #$81
         sta $d404
         bne !v2+
-!son:   lda fbasse
+!tone:  lda fbass
         sta $d400
-        lda fbasse+1
+        lda fbass+1
         sta $d401
         lda #$41
         sta $d404
         bne !v2+
-!bat:   cpy #12
+!drum:  cpy #12
         bcs !v2+
         tya
-        adc rangbat-1,x          // C=0
+        adc drum_start-1,x       // C=0
         tay
-        lda batf,y
+        lda drum_freq,y
         sta $d401
-        lda batw,y
+        lda drum_wave,y
         sta $d404
 !v2:    // ---- voice 2: arpeggiated pad
         dec arpt
@@ -425,7 +425,7 @@ modulations: {
         clc
         adc arpseq,x
         tax
-        lda gamme,x
+        lda scale_notes,x
         clc
         adc mkey
         adc #43
@@ -467,9 +467,9 @@ modulations: {
         lsr
         clc
         adc #72                  // 72..199
-        ldx battement
+        ldx beat
         sec
-        sbc pompe,x
+        sbc pump,x
         sta $d416
         // ---- voice 3: melody
         lda inst3
@@ -477,49 +477,49 @@ modulations: {
         rts
 !:      ldx age3
         cpx #72
-        bcs !tenue+
+        bcs !hold+
         inc age3
         // echo at 3 steps (18 frames): the previous note comes back, softer every time
         txa
-        beq !cour+               // start: aim at the note (glide)
+        beq !current+            // start: aim at the note (glide)
         cpx #18
-        beq !e1+
+        beq !echo1+
         cpx #27
-        beq !cour+
+        beq !current+
         cpx #36
-        beq !e2+
+        beq !echo2+
         cpx #45
-        beq !cour+
+        beq !current+
         cpx #60
-        bne !tenue+
+        bne !hold+
         lda leadw                // final release, long
         and #$fe
         sta $d412
-        jmp !tenue+
-!e1:    lda #$5a
-        bne !e+
-!e2:    lda #$3b
-!e:     sta $d414
+        jmp !hold+
+!echo1: lda #$5a
+        bne !echo+
+!echo2: lda #$3b
+!echo:  sta $d414
         ldx leadp
-        bne !vise+
-!cour:  ldx leadn
-!vise:  lda freql,x
-        sta fcible
+        bne !aim+
+!current: ldx leadn
+!aim:   lda freql,x
+        sta ftarget
         lda freqh,x
-        sta fcible+1
+        sta ftarget+1
         lda age3                 // echo: clean jump, only the start of a note glides
         cmp #2
-        bcc !tenue+
-        lda fcible
+        bcc !hold+
+        lda ftarget
         sta flead
-        lda fcible+1
+        lda ftarget+1
         sta flead+1
-!tenue: // short glide: half of the gap per frame
-        lda fcible
+!hold:  // short glide: half of the gap per frame
+        lda ftarget
         sec
         sbc flead
         sta mt0
-        lda fcible+1
+        lda ftarget+1
         sbc flead+1
         sta mt1
         cmp #$80                 // signed /2
@@ -528,9 +528,9 @@ modulations: {
         lda mt0
         ora mt1
         bne !+
-        lda fcible               // arrived: exactly on the note
+        lda ftarget              // arrived: exactly on the note
         sta flead
-        lda fcible+1
+        lda ftarget+1
         sta flead+1
 !:      lda flead
         clc
@@ -544,12 +544,12 @@ modulations: {
         sta mt0
         lda age3
         cmp #24
-        bcc !sort+
-        lda image
+        bcc !output+
+        lda frame
         and #7
         tax
-        ldy vibn,x
-        beq !sort+
+        ldy vib_amt,x
+        beq !output+
         lda flead+1
         lsr
         dey
@@ -557,8 +557,8 @@ modulations: {
         lsr
 !:      sta mt0
         cpx #4
-        bcs !moins+
-!sort:  lda flead
+        bcs !minus+
+!output: lda flead
         clc
         adc mt0
         sta $d40e
@@ -566,7 +566,7 @@ modulations: {
         adc #0
         sta $d40f
         rts
-!moins: lda flead
+!minus: lda flead
         sec
         sbc mt0
         sta $d40e
@@ -578,31 +578,31 @@ modulations: {
 
 // ------------------------------------------------------------------ data
 progs:  .byte 0,5,2,6,  0,3,5,4,  0,6,5,6,  0,2,6,3,  0,4,5,3,  5,6,0,0,  0,5,3,4,  0,0,5,6
-gamme:  .fill 28, floor(i/7)*12 + List().add(0,2,3,5,7,8,10).get(mod(i,7))
-bdeg:   .byte 0,7,4
-basses: .byte 0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,2
+scale_notes: .fill 28, floor(i/7)*12 + List().add(0,2,3,5,7,8,10).get(mod(i,7))
+bass_deg: .byte 0,7,4
+bass_pats: .byte 0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,2
         .byte 0,1,1,2, 0,1,1,2, 0,1,1,2, 0,1,3,2
         .byte 0,0,1,1, 0,2,0,1, 0,0,1,1, 0,3,0,2
         .byte 1,0,2,1, 0,1,2,0, 1,0,2,1, 0,1,2,3
-arps:   .byte 1,0,0,1, 0,0,1,0, 0,1,0,0, 1,0,1,0
+arp_pats: .byte 1,0,0,1, 0,0,1,0, 0,1,0,0, 1,0,1,0
         .byte 1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0
         .byte 1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0
         .byte 1,0,1,1, 0,1,1,0, 1,0,1,1, 0,1,1,0
-ordres: .byte 0,2,4,7, 0,4,7,2, 7,4,2,0, 0,7,2,4
-rythmes: .byte %10010010,%10001000, %10001010,%00101000, %10100010,%10100000, %10000010,%10010010
+arp_orders: .byte 0,2,4,7, 0,4,7,2, 7,4,2,0, 0,7,2,4
+rhythms: .byte %10010010,%10001000, %10001010,%00101000, %10100010,%10100000, %10000010,%10010010
         .byte %10010000,%10010100, %10101010,%10000000, %10000000,%10100010, %10010010,%01001010
-forts:  .byte 1,3,5,8,5,3,8,10
-ondes:  .byte $21,$41
-vitarp: .byte 1,2,5,5             // frames per note - 1: 5 = one note per step
-vibn:   .byte 0,1,2,1,0,1,2,1
-pompe:  .byte 0,6,12,20,28,36,44,50
-adbat:  .byte $0a,$0a,$04         // bass drum, snare, hi-hat
-srbat:  .byte $09,$0a,$05
-rangbat: .byte 0,12,24
-batf:   .byte $30,$18,$11,$0d,$0a,$08,$07,$06,$05,$05,$04,$04
+strong_deg: .byte 1,3,5,8,5,3,8,10
+waves:  .byte $21,$41
+arp_speed: .byte 1,2,5,5          // frames per note - 1: 5 = one note per step
+vib_amt: .byte 0,1,2,1,0,1,2,1
+pump:   .byte 0,6,12,20,28,36,44,50
+drum_ad: .byte $0a,$0a,$04        // bass drum, snare, hi-hat
+drum_sr: .byte $09,$0a,$05
+drum_start: .byte 0,12,24
+drum_freq: .byte $30,$18,$11,$0d,$0a,$08,$07,$06,$05,$05,$04,$04
         .byte $24,$18,$50,$48,$44,$40,$3e,$3c,$3a,$38,$38,$38
         .byte $e0,$d0,$d0,$d0,$d0,$d0,$d0,$d0,$d0,$d0,$d0,$d0
-batw:   .byte $81,$41,$11,$11,$11,$11,$11,$11,$11,$11,$10,$10
+drum_wave: .byte $81,$41,$11,$11,$11,$11,$11,$11,$11,$11,$10,$10
         .byte $81,$41,$81,$81,$81,$81,$80,$80,$80,$80,$80,$80
         .byte $81,$81,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80
 .function note(n) { .return min(65535, round(16.3516*pow(2,n/12)*16777216/985248)) }

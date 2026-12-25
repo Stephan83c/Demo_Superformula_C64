@@ -1,24 +1,24 @@
 // ------------------------------------------------------------------ scene sequencing
-choisir_partie: {
+choose_scene: {
 !:      lda #3
-        jsr aleamod
-        cmp partie
+        jsr rand_mod
+        cmp scene
         beq !-
-        sta partie
+        sta scene
         rts
 }
 // common to all scenes
-debut_partie: {
-        jsr palette_nette
+scene_start: {
+        jsr palette_now
         lda #0
         sta fadeb
-        sta fini
+        sta done
         lda #4
         sta fade
-        jsr applique
-        lda image
-        sta vu
-        sta vud
+        jsr apply_colors
+        lda frame
+        sta seen
+        sta drawn_at
         sta fadet
         lda #$ff
         sta listn
@@ -27,18 +27,18 @@ debut_partie: {
         rts
 }
 // C = 1 when the fade-out is over
-suite_partie: {
-        jsr maj_hud
-        jsr fondu
-        jsr enchaine
-        lda fini
-        bne !sortie+
-        lda touche
+scene_next: {
+        jsr update_hud
+        jsr fade_step
+        jsr crossfade
+        lda done
+        bne !leave+
+        lda key
         cmp #1
         bne !+
         lda #2
-        sta touche
-        jsr alea                 // the moment of the key press also stirs the random generator
+        sta key
+        jsr rand                 // the moment of the key press also stirs the random generator
         lda rnd
         eor $dc04
         sta rnd
@@ -47,53 +47,53 @@ suite_partie: {
         sec
         sbc bar0
         cmp #NBARS
-        bcc !non+
+        bcc !no+
 !go:    lda #1
-        sta fini
+        sta done
         lda #4
         sta fadeb
-!non:   clc
+!no:    clc
         rts
-!sortie: lda fade
+!leave: lda fade
         cmp #4
-        bne !non-
-        jsr attend_image         // the black colours are on screen
-        jsr attend_image
+        bne !no-
+        jsr wait_frame           // the black colours are on screen
+        jsr wait_frame
         sec
         rts
 }
-attend_image: {
-        lda image
-!:      cmp image
+wait_frame: {
+        lda frame
+!:      cmp frame
         beq !-
         rts
 }
 
 // ------------------------------------------------------------------ 0: introduction
-partie_intro: {
+scene_intro: {
         lda #1                   // plain background, light text
         sta mode3d
         lda #4+8                 // pad and melody
-        sta mniv
-        jsr debut_partie
+        sta mlevel
+        jsr scene_start
         lda #0
         sta pal
         lda #<t_intro
         sta m1                   // temporary read pointer
         lda #>t_intro
         sta m1+1
-!tour:  jsr forme_complete
+!next_line: jsr full_shape
         // one letter per frame
         ldy #0
         lda (m1),y
         cmp #$ff
-        beq !attend+
+        beq !wait+
         sta t3                   // row
         inc m1
         bne !+
         inc m1+1
 !:      ldx t3
-        lda rang40,x
+        lda row40,x
         sta tp
         lda #>SCRP
         cpx #7
@@ -105,54 +105,54 @@ partie_intro: {
 !:      sta tp+1
         lda #0
         sta npt
-!lettre: ldy #0
+!letter: ldy #0
         lda (m1),y
         inc m1
         bne !+
         inc m1+1
 !:      cmp #$fe
-        beq !tour-
+        beq !next_line-
         ldy npt
         sta (tp),y
         inc npt
         lda #$20
         cmp (tp),y
         beq !+
-        jsr attend_image
-!:      jsr fondu
-        jmp !lettre-
-!attend:
+        jsr wait_frame
+!:      jsr fade_step
+        jmp !letter-
+!wait:
         lda #>SQ
         sta m1+1
         lda #0
         sta tex
-vagues: jsr attend_image
+wave_loop: jsr wait_frame
         // colour wave over the letters
         inc tex
         lda tex
         and #3
         bne !+
-        jsr vague
+        jsr wave
 !:      lda tex
         cmp #60
         bne !+
         lda #1
         sta spron
-!:      jsr suite_partie
-        bcs !fin+
-        jsr forme_vie
-        jsr rayons_tranche
+!:      jsr scene_next
+        bcs !done+
+        jsr shape_morph
+        jsr slice_radii
         lda mbars
         cmp #6
-        bcc vagues
-        lda fini
-        bne vagues
-        inc fini
+        bcc wave_loop
+        lda done
+        bne wave_loop
+        inc done
         lda #4
         sta fadeb
-        bne vagues
-!fin:   rts
-vague:  lda tex
+        bne wave_loop
+!done:  rts
+wave:   lda tex
         lsr
         lsr
         tax
@@ -161,7 +161,7 @@ vague:  lda tex
         and #15
         stx t0
         tax
-        lda degrade,x
+        lda gradient,x
         .for (var r=0;r<20;r+=1) .if (r==3||r==8||r==10||r==12||r==15) sta $d800+r*40,y
         ldx t0
         inx
@@ -170,7 +170,7 @@ vague:  lda tex
         bne !-
         rts
 }
-degrade: .byte 6,6,4,14,3,13,1,1,1,1,7,10,8,2,9,6
+gradient: .byte 6,6,4,14,3,13,1,1,1,1,7,10,8,2,9,6
 t_intro:
         .byte 3
         .text "       S U P E R F O R M U L A"
@@ -185,155 +185,155 @@ t_intro:
         .byte $fe,$ff
 
 // ------------------------------------------------------------------ 1: full-screen tunnel, one drawing per frame
-partie_tunnel: {
+scene_tunnel: {
         lda #0
         sta mode3d
         sta spron
         lda #1+2+4+8+32
-        sta mniv
+        sta mlevel
         ldx #0
-        jsr nom_partie
-        jsr debut_partie
-        jsr alea                 // random speed and direction
+        jsr scene_name
+        jsr scene_start
+        jsr rand                 // random speed and direction
         and #3
         tax
-        lda vit,x
-        sta vtemps
-        jsr alea
+        lda time_speeds,x
+        sta vtime
+        jsr rand
         and #3
         tax
-        lda vro,x
+        lda rot_speeds,x
         sta vrot
         ldx #0                   // first drawing before switching the screen on
-        jsr table
+        jsr update_table
         ldx #0
         jsr tunnel
         lda #D018P
-        sta haut18
+        sta next18
         lda #$18
-        sta haut16
-        lda image
-        sta vum
-!boucle:
-!:      lda image                // frame already gone: carry on, a small delay is caught up
-        cmp vum
+        sta next16
+        lda frame
+        sta tun_seen
+!loop:
+!:      lda frame                // frame already gone: carry on, a small delay is caught up
+        cmp tun_seen
         beq !-
-        sta vum
-        jsr ecoule
+        sta tun_seen
+        jsr elapsed
         lda rot
         lsr
         tax
         jsr tunnel               // starts right after IRQ B and stays ahead of the beam: no tearing
-        jsr table                // for the next frame
-        jsr forme_vie
-        jsr rayons_tranche
+        jsr update_table         // for the next frame
+        jsr shape_morph
+        jsr slice_radii
         lda fade
         cmp fadeb
-        bne !suite+
-        lda rangs                // time taken by the colours
-        bne !suite+
+        bne !next+
+        lda rows_left            // time taken by the colours
+        bne !next+
 !:      lda $d012                // spare time: next shape
         cmp #90
-        bcc !suite+
+        bcc !next+
         cmp #195
-        bcs !suite+
+        bcs !next+
         bit $d011
-        bmi !suite+
-        lda etat
+        bmi !next+
+        lda state
         cmp #3
-        beq !suite+
-        jsr forme_etape
+        beq !next+
+        jsr shape_step
         jmp !-
-!suite:
-        lda battement            // the tunnel speeds up on the bass drum
+!next:
+        lda beat                 // the tunnel speeds up on the bass drum
         lsr
-        ldx vtemps
+        ldx vtime
         bpl !+
         eor #$ff
         sec
-!:      adc vtemps
+!:      adc vtime
         clc
-        adc temps
-        sta temps
+        adc time
+        sta time
         lda rot
         clc
         adc vrot
         sta rot
-        jsr suite_partie
-        bcc !boucle-
+        jsr scene_next
+        bcc !loop-
         lda #0
         sta spron
         rts
-vit:    .byte 1,2,$fe,$ff
-vro:    .byte 1,$ff,2,$fe
+time_speeds: .byte 1,2,$fe,$ff
+rot_speeds: .byte 1,$ff,2,$fe
 }
 
 // ------------------------------------------------------------------ 2: two nested solid shapes
 // Show the drawn buffer at a fixed rate: 3 frames per drawing. The time left is used to compute the
 // next shape (at least one step every 4 drawings).
-.const CADENCE=3
-echange: {
+.const DRAW_FRAMES=3
+swap: {
         ldx #D018A
         lda bufhi
         cmp #>BUFA
         beq !+
         ldx #D018B
-!:      stx haut18
+!:      stx next18
         eor #>(BUFA^BUFB)
         sta bufhi
-        lda image
+        lda frame
         sta cs
         inc force
         lda force
         and #3
-        beq !calcul+
-libre:  lda image                // has the IRQ picked up the new buffer?
+        beq !compute+
+idle_loop: lda frame             // has the IRQ picked up the new buffer?
         cmp cs
-        beq !calcul+
+        beq !compute+
         sec
-        sbc vud
-        cmp #CADENCE
-        bcs !suite+
-!calcul: lda rangs
+        sbc drawn_at
+        cmp #DRAW_FRAMES
+        bcs !next+
+!compute: lda rows_left
         beq !+
-        jsr enchaine.peindre
-        jmp libre
-!:      jsr forme_etape
-        jmp libre
-!suite: lda image
-        sta vud
+        jsr crossfade.paint
+        jmp idle_loop
+!:      jsr shape_step
+        jmp idle_loop
+!next:  lda frame
+        sta drawn_at
         rts
 }
-ecoule: { // A = frames elapsed since the last call
-        lda image
+elapsed: { // A = frames elapsed since the last call
+        lda frame
         tax
         sec
-        sbc vu
-        stx vu
-        sta cadence
+        sbc seen
+        stx seen
+        sta draw_frames
         rts
 }
-partie_plein: {
+scene_solid: {
         lda #0
         sta mode3d
         sta spron
-        jsr vide_tampons
+        jsr clear_buffers
         lda #1+2+4+8+16+32
-        sta mniv
+        sta mlevel
         ldx #14
-        jsr nom_partie
-        jsr debut_partie
+        jsr scene_name
+        jsr scene_start
         lda am                   // no shape yet (space pressed during the introduction): circle
         bne !+
         lda #4
-!:      jsr charge_liste
-        jsr echange
+!:      jsr load_list
+        jsr swap
         lda #$18
-        sta haut16
+        sta next16
         lda #1
         sta spron
-!boucle:
-        jsr ecoule
+!loop:
+        jsr elapsed
         sta t3
         clc
         adc rot
@@ -343,7 +343,7 @@ partie_plein: {
         sbc t3
         sbc t3
         sta rot2
-        jsr forme_vie
+        jsr shape_morph
         ldx am
         beq !g+                  // point list of the new shape halfway through the morph
         lda morph
@@ -352,43 +352,43 @@ partie_plein: {
         bcs !+
 !g:     ldx listn
 !:      txa
-        jsr charge_liste
-        jsr rayons_liste
-        jsr vide
+        jsr load_list
+        jsr list_radii
+        jsr clear_buf
         // outer shape: bit plane 01
         ldx #$40
         ldy #1
-        jsr masques
-        lda battement
+        jsr masks
+        lda beat
         clc
-        adc echext
+        adc scale_out
         ldx rot
         ldy #1
-        jsr figure
+        jsr draw_shape
         // inner shape: bit plane 10, fewer points, turns the other way and breathes
         ldx #$80
         ldy #2
-        jsr masques
+        jsr masks
         ldx rot2
         lda sinb,x
         lsr
         lsr
         lsr
         lsr
-        adc echint
+        adc scale_in
         ldy plist
-        jsr figure
-        jsr remplit
-        jsr echange
-        jsr suite_partie
+        jsr draw_shape
+        jsr fill_buf
+        jsr swap
+        jsr scene_next
         bcs !+
-        jmp !boucle-
+        jmp !loop-
 !:      lda #0
         sta spron
         rts
 }
 // X = mask of the 1st pixel ($40 or $80), Y = mask of the 4th
-masques: {
+masks: {
         stx msk0
         txa
         lsr
@@ -401,10 +401,10 @@ masques: {
         rts
 }
 // A = scale, X = rotation (0-255), Y = step in the point list
-figure: {
-        :PoseMul(e1p,e2p)
-        stx rota
-        sty pas
+draw_shape: {
+        :SetMul(e1p,e2p)
+        stx rot_off
+        sty pt_step
         lda #>SQ64               // this table already adds 64
         sta m1+1
         ldx #0
@@ -415,10 +415,10 @@ figure: {
         ora #$80
         tay
         :Mul(e1p,e2p)
-        :PoseMul(m1,m2)
+        :SetMul(m1,m2)
         lda alc,x
         clc
-        adc rota
+        adc rot_off
         tax
         ldy cosb,x
         :Mul(m1,m2)
@@ -432,7 +432,7 @@ figure: {
         inc ei
         lda nit
         clc
-        adc pas
+        adc pt_step
         tax
         cpx nlist
         bcc !pt-
@@ -446,16 +446,16 @@ figure: {
 }
 // Edges ei-1 .. 0: one pixel per column, over [x1,x2[: every column gets an even number of points.
 // 8.8 slope = dy * 256/dx from the quarter-square table, then four unrolled pieces, one per pixel of the byte.
-aretes: {
-!suiv:  dec ei
+edges: {
+!next_edge: dec ei
         bpl !+
         rts
 !:      ldy ei
         lda px+1,y
         sec
         sbc px,y
-        beq !suiv-
-        bcs !dr+
+        beq !next_edge-
+        bcs !right+
         eor #$ff
         adc #1
         sta ddx
@@ -465,7 +465,7 @@ aretes: {
         lda py+1,y
         sta yy1
         jmp !+
-!dr:    sta ddx
+!right: sta ddx
         ldx px,y
         lda py+1,y
         sta yy2
@@ -476,8 +476,8 @@ aretes: {
         lda mch,x
         ora bufhi
         sta cp+1
-        lda entree,x
-        sta saut+1
+        lda entry,x
+        sta jump+1
         ldx ddx
         cpx #1                   // a single point: no slope
         beq !go+
@@ -526,7 +526,7 @@ aretes: {
 !go:    lda #128
         sta fr
         ldy yy1
-saut:   jmp ph0
+jump:   jmp ph0
 }
 // The carry stays constant (0 going down, 1 going up): no clc needed
 .align $100
@@ -534,7 +534,7 @@ ph0:    lda (cp),y
         eor msk0: #$40
         sta (cp),y
         dex
-        beq finar
+        beq edge_done
         lda fr
         adc sl
         sta fr
@@ -545,7 +545,7 @@ ph1:    lda (cp),y
         eor msk1: #$10
         sta (cp),y
         dex
-        beq finar
+        beq edge_done
         lda fr
         adc sl
         sta fr
@@ -556,7 +556,7 @@ ph2:    lda (cp),y
         eor msk2: #$04
         sta (cp),y
         dex
-        beq finar
+        beq edge_done
         lda fr
         adc sl
         sta fr
@@ -567,7 +567,7 @@ ph3:    lda (cp),y
         eor msk3: #$01
         sta (cp),y
         dex
-        beq finar
+        beq edge_done
         lda fr
         adc sl
         sta fr
@@ -580,33 +580,33 @@ ph3:    lda (cp),y
         bmi ph0
         inc cp+1
         bne ph0                  // always
-finar:  jmp aretes
-.errorif floor(ph0/256) != floor(ph3/256), "traceur a cheval sur deux pages"
-entree: .fill 64, <List().add(ph0,ph1,ph2,ph3).get(mod(i,4))
+edge_done: jmp edges
+.errorif floor(ph0/256) != floor(ph3/256), "plotter crosses a page"
+entry:  .fill 64, <List().add(ph0,ph1,ph2,ph3).get(mod(i,4))
 
 // ------------------------------------------------------------------ 3: 3D supershape, 11 x 40 points, hidden back faces
 // X = r1(th) cos(th) . r2(ph) cos(ph)    Y = r1(th) sin(th) . r2(ph) cos(ph)    Z = r2(ph) sin(ph)
 // then tilt: screen y = Y sin(tilt) + Z cos(tilt), tilt from -17 to 54 degrees
-partie_3d: {
+scene_3d: {
         lda #1
         sta mode3d
         lda #0
         sta spron
-        jsr vide_tampons
+        jsr clear_buffers
         lda #2+4+8               // quiet scene: no drums
-        sta mniv
+        sta mlevel
         ldx #28
-        jsr nom_partie
-        jsr debut_partie
-        jsr echange
+        jsr scene_name
+        jsr scene_start
+        jsr swap
         lda #$08
-        sta haut16
+        sta next16
         lda #1
         sta spron
-!boucle:
+!loop:
         lda nlist3
-        jsr charge_liste
-        jsr ecoule
+        jsr load_list
+        jsr elapsed
         sta t3
         clc
         adc rot
@@ -615,28 +615,28 @@ partie_3d: {
         lsr
         adc rot2
         sta rot2
-        jsr forme_vie
-        jsr dessin_3d
-        jsr echange
-        jsr suite_partie
+        jsr shape_morph
+        jsr draw_3d
+        jsr swap
+        jsr scene_next
         bcs !+
-        jmp !boucle-
+        jmp !loop-
 !:      lda #0
         sta spron
         rts
 }
-dessin_3d: {
-        jsr rayons_liste
-        jsr vide
+draw_3d: {
+        jsr list_radii
+        jsr clear_buf
         // 40 meridians: ax = r cos, bz = r sin (depth), by = bz * sin(tilt)
         ldx rot2
         lda sinT,x
-        :PoseMul(e1p,e2p)
+        :SetMul(e1p,e2p)
         ldx merid
 !m:     stx nit
         ldy klc,x
         lda rcur,y
-        :PoseMul(m1,m2)
+        :SetMul(m1,m2)
         lda alc,x
         clc
         adc rot
@@ -672,7 +672,7 @@ dessin_3d: {
         bpl !-
         ldx t0
         lda invmx,x
-        ldy norme
+        ldy is_pal
         bne !+
         lsr                      // 60 Hz: x 7/8
         lsr
@@ -683,8 +683,8 @@ dessin_3d: {
 !:      sec
         sbc #7                   // room for the pulse
         clc
-        adc battement
-        sta echelle
+        adc beat
+        sta scale
         // parallels
         lda #10
         sta jring
@@ -692,13 +692,13 @@ dessin_3d: {
         lda phi,x                // even angle, -28..28 out of 128
         and #127
         tay
-        lda echelle
-        :PoseMul(m1,m2)
+        lda scale
+        :SetMul(m1,m2)
         lda rcur,y
         ora #$80
         tay
         :Mul(m1,m2)              // r2, 0..62
-        :PoseMul(m1,m2)
+        :SetMul(m1,m2)
         lda phi,x
         asl
         tax
@@ -709,7 +709,7 @@ dessin_3d: {
         :Mul(m1,m2)              // radius of the parallel
         sta t1
         lda t0
-        :PoseMul(m1,m2)
+        :SetMul(m1,m2)
         ldx rot2
         ldy cosT,x
         :Mul(m1,m2)
@@ -717,7 +717,7 @@ dessin_3d: {
         dec sj                   // the carry is 1 when this is added
         // visibility threshold: a point is seen only if r sin(th) > tan(ph) tan(tilt)
         lda tanT,x
-        :PoseMul(m1,m2)
+        :SetMul(m1,m2)
         ldx jring
         ldy tanph,x
         :Mul(m1,m2)              // 21 = 1.0
@@ -735,7 +735,7 @@ dessin_3d: {
         adc t0
         asl                      // x 6
         eor #$80
-        sta seuil
+        sta threshold
         lda t1                   // multiply by the radius of the parallel: addresses patched into the loop
         eor #$80
         sta f1
@@ -747,8 +747,8 @@ dessin_3d: {
         sta f4
         ldx merid
 !i:     lda bz,x
-        cmp seuil
-        bcc !cache+              // from here on C = 1 to the end
+        cmp threshold
+        bcc !hidden+             // from here on C = 1 to the end
         stx nit
         ldy by,x
         lda f1: SQ64,y
@@ -770,7 +770,7 @@ dessin_3d: {
         ora hbit,x
         sta (cp),y
         ldx nit
-!cache: dex
+!hidden: dex
         bpl !i-
         dec jring
         bmi !+

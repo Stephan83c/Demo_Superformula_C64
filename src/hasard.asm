@@ -1,12 +1,12 @@
 // Seed: CIA timers, jiffies, raster line, TOD/CPU phase, SID noise, plus the previous seed
 // (kept at $CFF0: two runs without a power cycle always give two different draws).
-graine_init: {
-        lda GRAINE
+seed_init: {
+        lda SEED
         clc
         adc #$9d
         eor $dc04
         sta rnd
-        lda GRAINE+1
+        lda SEED+1
         adc #$37
         eor $dc05
         eor $a2
@@ -23,9 +23,9 @@ graine_init: {
         // RAM that was never initialised
         ldx #0
 !:      lda $c000,x
-        jsr brasse
+        jsr stir
         lda $cf00,x
-        jsr brasse
+        jsr stir
         inx
         bne !-
         // wait for two TOD ticks (mains): their phase is random against the CPU
@@ -37,19 +37,19 @@ graine_init: {
 !w:     inx
         bne !+
         inc t1
-        beq !abandon+            // TOD stopped: do not hang
+        beq !give_up+            // TOD stopped: do not hang
 !:      lda $dc08
         cmp t0
         beq !w-
-!abandon:
+!give_up:
         txa
-        jsr brasse
+        jsr stir
         lda $d41b
-        jsr brasse
+        jsr stir
         lda $dc04
-        jsr brasse
+        jsr stir
         lda $d012
-        jsr brasse
+        jsr stir
         dey
         bne !t-
         lda #0
@@ -59,18 +59,18 @@ graine_init: {
         bne !+
         inc rnd
 !:      lda rnd
-        sta GRAINE
+        sta SEED
         sta seed0
         lda rnd+1
-        sta GRAINE+1
+        sta SEED+1
         sta seed0+1
         rts
-brasse: eor rnd
+stir:   eor rnd
         sta rnd
-        jmp alea
+        jmp rand
 }
 // 16-bit xorshift (7,9,8): A = pseudo-random byte; X, Y preserved
-alea:   lda rnd+1
+rand:   lda rnd+1
         lsr
         lda rnd
         ror
@@ -84,9 +84,9 @@ alea:   lda rnd+1
         eor rnd
         rts
 // A = number from 0 to A-1 (A <= 255)
-aleamod: {
+rand_mod: {
         sta mn
-        jsr alea
+        jsr rand
         sta mh
         lda #0
         ldy #8

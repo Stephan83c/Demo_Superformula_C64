@@ -22,7 +22,7 @@ init_tables: {
         bpl !-
         rts
 }
-init_ecrans: {
+init_screens: {
         ldx #0
         txa
 !:      .for (var p=0;p<4;p++) sta SCRP+p*256,x
@@ -60,7 +60,7 @@ init_ecrans: {
         ldx #39
 !:      lda t_hud,x
         sta SCRT+21*40,x
-        lda t_bas,x
+        lda t_bottom,x
         sta SCRT+24*40,x
         lda #64
         sta SCRT+22*40,x
@@ -78,75 +78,75 @@ init_ecrans: {
         sta $d017
         sta $d01c
         sta $d01d
-        jsr vide_tampons
-        jsr pose_etoiles
+        jsr clear_buffers
+        jsr place_stars
         lda #4
         sta fade
         sta fadeb
         rts
 }
-vide_tampons: {
+clear_buffers: {
         lda #>BUFA
         sta bufhi
-        jsr vide
+        jsr clear_buf
         lda #>BUFB
         sta bufhi
 }
 // Clear the drawing buffer: only the cells of the circle (radius 55), 2 columns per page (X = 0 and 128).
 // Page 0 is only used by column 1, page 7 only by column 14.
-vide:   lda bufhi
+clear_buf: lda bufhi
         cmp #>BUFB
-        beq videb
+        beq clear_b
         lda #0
         ldx #128
-        jsr VIDEA
+        jsr CLEARA
         ldx #0
-        jmp (entrees+4)
-videb:  lda #0
+        jmp (entries+4)
+clear_b: lda #0
         ldx #128
-        jsr VIDEB
+        jsr CLEARB
         ldx #0
-        jmp (entrees+6)
-remplit: {
+        jmp (entries+6)
+fill_buf: {
         lda bufhi
         cmp #>BUFA
         bne !b+
         ldx #128
         jsr FILLA
         ldx #0
-        jmp (entrees)
+        jmp (entries)
 !b:     ldx #128
         jsr FILLB
         ldx #0
-        jmp (entrees+2)
+        jmp (entries+2)
 }
 // Build at start the EOR filler (lda #0, then eor adr,x / sta adr,x) and the clearer (sta adr,x) of each buffer
 // At 60 Hz (13% less time per frame) the circle is smaller: radius 48 instead of 55.
 gen_fill: {
         lda #47
-        sta echext
+        sta scale_out
         lda #17
-        sta echint
+        sta scale_in
         lda #39
         sta merid
         lda #0
         sta nlist3
         sta t3
-        lda norme
+        lda is_pal
         bne !+
         lda #41
-        sta echext
+        sta scale_out
         lda #15
-        sta echint
+        sta scale_in
         lda #35
         sta merid
         lda #1
         sta nlist3
         ldx #7
-!p:     lda haut60,x
-        sta haut,x
-        lda basp60,x
-        sta basp,x
+!p:     lda top60,x
+        sta top,x
+        lda bottom60,x
+        sta bottom,x
         dex
         bpl !p-
 !:
@@ -154,22 +154,22 @@ gen_fill: {
         ldy #>FILLA
         ldx #>BUFA
         sec
-        jsr fabrique
+        jsr build
         lda #<FILLB
         ldy #>FILLB
         ldx #>BUFB
         sec
-        jsr fabrique
-        lda #<VIDEA
-        ldy #>VIDEA
+        jsr build
+        lda #<CLEARA
+        ldy #>CLEARA
         ldx #>BUFA
         clc
-        jsr fabrique
-        lda #<VIDEB
-        ldy #>VIDEB
+        jsr build
+        lda #<CLEARB
+        ldy #>CLEARB
         ldx #>BUFB
         clc
-fabrique:                        // C = 1: filler
+build:                           // C = 1: filler
         sta cp
         sty cp+1
         stx t1
@@ -181,16 +181,16 @@ fabrique:                        // C = 1: filler
         bne !+
         ldy t3                   // entry point of page 1
         lda cp
-        sta entrees,y
+        sta entries,y
         lda cp+1
-        sta entrees+1,y
+        sta entries+1,y
         iny
         iny
         sty t3
 !:      cpx #7
         bne !+
         ldy #4                   // before page 7: cpx #128 / bne +1 / rts
-!r:     lda fin,y
+!r:     lda page_end,y
         sta (cp),y
         dey
         bpl !r-
@@ -203,48 +203,48 @@ fabrique:                        // C = 1: filler
 !:      bit t2
         bpl !+
         lda #$a9
-        jsr ecr
+        jsr emit
         lda #0
-        jsr ecr
-!:      lda haut,x
+        jsr emit
+!:      lda top,x
         sta t0
 !l:     bit t2
         bpl !+
         lda #$5d
-        jsr adr
+        jsr emit_addr
 !:      lda #$9d
-        jsr adr
+        jsr emit_addr
         inc t0
         lda t0
-        cmp basp,x
+        cmp bottom,x
         bne !l-
         inc t1
         inx
         cpx #8
         bne !page-
         lda #$60
-        bne ecr
-adr:    jsr ecr
+        bne emit
+emit_addr: jsr emit
         lda t0
-        jsr ecr
+        jsr emit
         lda t1
-ecr:    ldy #0
+emit:   ldy #0
         sta (cp),y
         inc cp
         bne !+
         inc cp+1
 !:      rts
-fin:    .byte $e0,$80,$d0,$01,$60
-haut:   .byte 38,19,11,9,9,11,19,38
-basp:   .byte 91,110,118,120,120,118,110,91
-haut60: .byte 64,28,18,15,15,18,28,64
-basp60: .byte 65,101,111,114,114,111,101,65
+page_end: .byte $e0,$80,$d0,$01,$60
+top:    .byte 38,19,11,9,9,11,19,38
+bottom: .byte 91,110,118,120,120,118,110,91
+top60:  .byte 64,28,18,15,15,18,28,64
+bottom60: .byte 65,101,111,114,114,111,101,65
 }
 .const LFILL=2*(53+91+107+111)
-.errorif FILLA+LFILL*6+8*2+6 > FILLB, "remplisseurs"
-.errorif FILLB+LFILL*6+8*2+6 > VARS, "remplisseurs"
-.errorif VIDEA+LFILL*3+6 > VIDEB, "effaceurs"
-.errorif VIDEB+LFILL*3+6 > $fffa, "effaceurs"
+.errorif FILLA+LFILL*6+8*2+6 > FILLB, "fillers too long"
+.errorif FILLB+LFILL*6+8*2+6 > VARS, "fillers too long"
+.errorif CLEARA+LFILL*3+6 > CLEARB, "clearers too long"
+.errorif CLEARB+LFILL*3+6 > $fffa, "clearers too long"
 
 // ------------------------------------------------------------------ interrupts
 irq_init: {
@@ -252,21 +252,21 @@ irq_init: {
         sta $fffe
         lda #>irq_a
         sta $ffff
-        lda #<rien
+        lda #<no_irq
         sta $fffa
         sta $fffc
-        lda #>rien
+        lda #>no_irq
         sta $fffb
         sta $fffd
         lda #$08
-        sta haut16
+        sta next16
         lda #D018I
-        sta haut18
+        sta next18
         lda #0
         sta tex
-        lda #<t_defile
+        lda #<t_scroll
         sta sp
-        lda #>t_defile
+        lda #>t_scroll
         sta sp+1
         lda #211
         sta $d012
@@ -278,7 +278,7 @@ irq_init: {
         cli
         rts
 }
-rien:   rti
+no_irq: rti
 
 // Line 211: row 20 is empty, switch to the text screen there
 irq_a:  pha
@@ -320,7 +320,7 @@ irq_b:  pha
         tya
         pha
         cld
-        lda image
+        lda frame
         lsr
         and #31
         tay
@@ -349,18 +349,18 @@ irq_b:  pha
                 inx
                 sta $d021
         }
-        jsr defile
-        lda battement
+        jsr scroller
+        lda beat
         beq !+
-        dec battement
-!:      lda norme                // 0 = 60 Hz: one call in six is skipped, same tempo
+        dec beat
+!:      lda is_pal               // 0 = 60 Hz: one call in six is skipped, same tempo
         bne !+
         dec nt
         bpl !+
         lda #5
         sta nt
         bne !s+
-!:      jsr mus_joue
+!:      jsr mus_play
 !s:     // set-up of the next frame, once line 250 has passed (or already at the top of the next frame)
 !:      bit $d011
         bmi !+
@@ -369,15 +369,15 @@ irq_b:  pha
         bcc !+
         cmp #251
         bcc !-
-!:      lda haut18
+!:      lda next18
         sta $d018
-        lda haut16
+        lda next16
         sta $d016
-        lda coul0
+        lda color0
         sta $d021
-        lda coul1
+        lda color1
         sta $d022
-        lda coul2
+        lda color2
         sta $d023
         lda #211
         sta $d012
@@ -387,23 +387,23 @@ irq_b:  pha
         sta $ffff
         lda #1
         sta $d019
-        inc image
+        inc frame
         jsr sprites
         lda #$7f                 // space bar
         sta $dc00
         lda $dc01
         and #$10
         bne !+
-        lda touche
+        lda key
         bne !k+
         lda #1
-        sta touche
+        sta key
         bne !k+
 !:      lda #0
-        ldx touche
+        ldx key
         cpx #2
         bne !k+
-        sta touche
+        sta key
 !k:     pla
         tay
         pla
@@ -412,7 +412,7 @@ irq_b:  pha
         rti
 
 // ------------------------------------------------------------------ scroller (2 rows)
-defile: {
+scroller: {
         lda xs
         sec
         sbc #2
@@ -429,30 +429,30 @@ defile: {
         inx
         cpx #39
         bne !-
-        lda moitie
-        beq !neuf+
-        ldy car: #0
+        lda half_char
+        beq !new_char+
+        ldy char_code: #0
         iny
         lda #0
-        sta moitie
-        beq !pose+
-!neuf:  ldy #0
+        sta half_char
+        beq !store+
+!new_char: ldy #0
         lda (sp),y
         cmp #$ff
         bne !+
-        lda #<t_defile
+        lda #<t_scroll
         sta sp
-        lda #>t_defile
+        lda #>t_scroll
         sta sp+1
         lda (sp),y
 !:      inc sp
         bne !+
         inc sp+1
 !:      tax
-        ldy grosmap,x
-        sty car
-        inc moitie
-!pose:  sty SCRT+22*40+39
+        ldy bigmap,x
+        sty char_code
+        inc half_char
+!store: sty SCRT+22*40+39
         iny
         iny
         sty SCRT+23*40+39
@@ -461,23 +461,23 @@ defile: {
 
 // ------------------------------------------------------------------ sky: 8 small groups of stars as sprites,
 // one 20-line band each, three speeds (parallax), behind the shapes; fixed stars that twinkle.
-.const NET=44
+.const NSTARS=44
 sprites: {
         lda spron
         beq !+
         lda fade                 // the sky fades out with the scene
-        beq !oui+
+        beq !on+
         lda #0
 !:      sta $d015
         rts
-!oui:   lda ciel                 // 4 sprites per frame, taking turns
+!on:    lda sky                  // 4 sprites per frame, taking turns
         eor #1
-        sta ciel
+        sta sky
         ora #6
         tax
 !b:     lda sprf,x
         clc
-        adc vitet,x
+        adc star_speed,x
         sta sprf,x
         lda sprx,x
         adc #0
@@ -488,9 +488,9 @@ sprites: {
         asl
         sta it0
         lda it1                  // bit 8
-        ora bitsp,x
+        ora sprite_bit,x
         bcs !+
-        eor bitsp,x
+        eor sprite_bit,x
 !:      sta it1
         lda sprf,x
         asl                      // half pixel
@@ -510,52 +510,52 @@ sprites: {
         lda #$ff
         sta $d015
         // one fixed star changes brightness on every frame
-        ldx scint: #0
+        ldx twinkle: #0
         dex
         bpl !+
-        ldx #NET-1
-!:      stx scint
+        ldx #NSTARS-1
+!:      stx twinkle
         txa
         clc
-        adc image
+        adc frame
         lsr
         and #7
         tay
-        lda eclat,y
+        lda glow,y
         ldy mode3d
         bne !+
         ora #8
-!:      ldy etl,x
+!:      ldy star_lo,x
         sty !a+ +1
-        ldy eth,x
+        ldy star_hi,x
         sty !a+ +2
 !a:     sta $d800
         rts
 }
-vitet:  .byte 60,180,100,240,60,140,220,80
-bitsp:  .byte 1,2,4,8,16,32,64,128
-eclat:  .byte 6,6,4,3,1,3,4,6
+star_speed: .byte 60,180,100,240,60,140,220,80
+sprite_bit: .byte 1,2,4,8,16,32,64,128
+glow:   .byte 6,6,4,3,1,3,4,6
 // outside the 16 x 16 grid (columns 12 to 27)
-.var etc_ = List()
-.for (var i=0;i<NET;i++) {
+.var star_pos = List()
+.for (var i=0;i<NSTARS;i++) {
   .var c = mod(i*7+floor(i/3)*5,24)
-  .eval etc_.add((c<12 ? c : c+16) + 40*mod(i*11+3,20))
+  .eval star_pos.add((c<12 ? c : c+16) + 40*mod(i*11+3,20))
 }
-etl:    .fill NET, <($d800+etc_.get(i))
-eth:    .fill NET, >($d800+etc_.get(i))
+star_lo: .fill NSTARS, <($d800+star_pos.get(i))
+star_hi: .fill NSTARS, >($d800+star_pos.get(i))
 // Put the fixed stars on the 16 x 16 screen: codes 1, 17, 14, 30 of the drawn charset, corners the shapes never touch
-pose_etoiles: {
-        ldx #NET-1
-!:      lda etl,x
+place_stars: {
+        ldx #NSTARS-1
+!:      lda star_lo,x
         sta cp
-        lda eth,x
+        lda star_hi,x
         sec
         sbc #>($d800-SCRV)
         sta cp+1
         txa
         and #3
         tay
-        lda codet,y
+        lda star_code,y
         ldy #0
         sta (cp),y
         dex
@@ -580,59 +580,59 @@ pose_etoiles: {
         sta SCRP+$3f8,x
         sta SCRV+$3f8,x
         sta SCRT+$3f8,x
-        lda coulet,x
+        lda star_color,x
         sta $d027,x
-        lda departs,x
+        lda star_start,x
         sta sprx,x
         txa
         asl
         tay
-        lda hautet,x
+        lda star_y,x
         sta $d001,y
         dex
         bpl !-
         lda #$ff
         sta $d01b                // behind the shapes
         rts
-codet:  .byte 1,17,14,30
-coulet: .byte 11,14,12,1,6,12,15,11
-departs: .byte 20,130,75,160,45,100,10,145
-hautet: .fill 8, 51+i*19
+star_code: .byte 1,17,14,30
+star_color: .byte 11,14,12,1,6,12,15,11
+star_start: .byte 20,130,75,160,45,100,10,145
+star_y: .fill 8, 51+i*19
 }
 
 // ------------------------------------------------------------------ colours and fades
-// pal -> palf (darkened fade times) -> registers
-registres: {
+// pal -> pal_faded (darkened fade times) -> registers
+set_colors: {
         ldx #3
 !c:     lda pal,x
         ldy fade
         beq !f+
 !:      sty t0
         tay
-        lda sombre,y
+        lda darker,y
         ldy t0
         dey
         bne !-
-!f:     sta palf,x
+!f:     sta pal_faded,x
         dex
         bpl !c-
-        lda palf
-        sta coul0
-        ldx palf+1
-        ldy palf+2
-        lda partie
+        lda pal_faded
+        sta color0
+        ldx pal_faded+1
+        ldy pal_faded+2
+        lda scene
         cmp #1
         bne !+
-        ldx palf+2               // solid shapes: the bright shade goes to the large shape
-        ldy palf+1
-!:      stx coul1
-        sty coul2
+        ldx pal_faded+2          // solid shapes: the bright shade goes to the large shape
+        ldy pal_faded+1
+!:      stx color1
+        sty color2
         rts
 }
 // repaint row X (0-19) of colour RAM; X preserved
-rangee: {
+paint_row: {
         stx t0
-        lda rang40,x
+        lda row40,x
         sta cp
         cpx #7
         lda #$d8
@@ -644,88 +644,88 @@ rangee: {
 !:      sta cp+1
         lda mode3d
         beq !mc+
-        ldy rangcol,x
-        lda palf,y
-        jmp !rem+
-!mc:    lda palf+3
+        ldy row_color,x
+        lda pal_faded,y
+        jmp !row+
+!mc:    lda pal_faded+3
         ora #8
-!rem:   ldy #39
+!row:   ldy #39
 !:      sta (cp),y
         dey
         bpl !-
         ldx t0
         rts
 }
-applique: {
-        jsr registres
+apply_colors: {
+        jsr set_colors
         ldx #19
-!:      jsr rangee
+!:      jsr paint_row
         dex
         bpl !-
         lda #0
-        sta rangs
+        sta rows_left
         rts
 }
 // Cross-fade from one palette to another: 4 steps of 6 frames. Colour RAM is repainted 4 rows at a time
 // so that the frame rate holds.
-enchaine: {
-        lda rangs
-        beq !etape+
-        lda partie               // shapes and 3D: repainted by echange, in the spare time
-        bne !fin+
-peindre: ldy #4
+crossfade: {
+        lda rows_left
+        beq !step+
+        lda scene                // shapes and 3D: repainted by swap, in the spare time
+        bne !done+
+paint:  ldy #4
         sty t1
-!r:     ldx rangs
+!r:     ldx rows_left
         dex
-        jsr rangee
-        stx rangs
+        jsr paint_row
+        stx rows_left
         txa
-        beq !fin+
+        beq !done+
         dec t1
         bne !r-
-!fin:   rts
-!etape: lda trans
-        beq !fin-
-        lda image
+!done:  rts
+!step:  lda trans
+        beq !done-
+        lda frame
         sec
         sbc transt
         cmp #6
-        bcc !fin-
-        lda image
+        bcc !done-
+        lda frame
         sta transt
         ldx #6
-!c:     lda pald,x
+!c:     lda pal_from,x
         asl
         asl
         asl
         asl
-        ora palc,x
+        ora pal_to,x
         tay
         lda trans
         cmp #4
-        beq !but+
+        beq !target+
         cpx #3
         beq !mc+
         cmp #2
-        bcc !un+
-        beq !deux+
-        lda mel3,y
-        jmp !mis+
-!un:    lda mel1,y
-        jmp !mis+
-!deux:  lda mel2,y
-        jmp !mis+
+        bcc !one+
+        beq !two+
+        lda mix3,y
+        jmp !set+
+!one:   lda mix1,y
+        jmp !set+
+!two:   lda mix2,y
+        jmp !set+
 !mc:    cmp #2
-        bcc !un+
-        beq !deux+
-        lda mel3m,y
-        jmp !mis+
-!un:    lda mel1m,y
-        jmp !mis+
-!deux:  lda mel2m,y
-        jmp !mis+
-!but:   lda palc,x
-!mis:   sta pal,x
+        bcc !one+
+        beq !two+
+        lda mix3m,y
+        jmp !set+
+!one:   lda mix1m,y
+        jmp !set+
+!two:   lda mix2m,y
+        jmp !set+
+!target: lda pal_to,x
+!set:   sta pal,x
         dex
         bpl !c-
         inc trans
@@ -734,107 +734,107 @@ peindre: ldy #4
         bne !+
         lda #0
         sta trans
-!:      jsr registres
+!:      jsr set_colors
         lda #20
-        sta rangs
-        jmp barres
+        sta rows_left
+        jmp make_bars
 }
-rangcol: .byte 1,1,1,1,1,2,2,3,3,3,3,3,3,2,2,1,1,1,1,1
+row_color: .byte 1,1,1,1,1,2,2,3,3,3,3,3,3,2,2,1,1,1,1,1
 
 // one fade step every 5 frames at most
-fondu: {
+fade_step: {
         lda fade
         cmp fadeb
-        beq !fin+
-        lda image
+        beq !done+
+        lda frame
         sec
         sbc fadet
         cmp #5
-        bcc !fin+
-        lda image
+        bcc !done+
+        lda frame
         sta fadet
         lda fade
         cmp fadeb
-        bcc !plus+
+        bcc !up+
         dec fade
-        jmp applique
-!plus:  inc fade
-        jmp applique
-!fin:   rts
+        jmp apply_colors
+!up:    inc fade
+        jmp apply_colors
+!done:  rts
 }
 
 // Next palette: odd step drawn at start, so all 32 palettes are shown before any comes back.
-// palette_nette: at once; palette_douce: through the cross-fade.
-palette_nette: {
-        jsr tirer_palette
+// palette_now: at once; palette_smooth: through the cross-fade.
+palette_now: {
+        jsr pick_palette
         ldx #6
-!:      lda palc,x
+!:      lda pal_to,x
         sta pal,x
         dex
         bpl !-
         lda #0
         sta trans
-        sta rangs
-        jmp barres
+        sta rows_left
+        jmp make_bars
 }
-palette_douce: {
+palette_smooth: {
         ldx #6
 !:      lda pal,x
-        sta pald,x
+        sta pal_from,x
         dex
         bpl !-
         lda #1
         sta trans
-        lda image
+        lda frame
         sta transt
 }
-tirer_palette: {
-        lda palpas
+pick_palette: {
+        lda pal_step
         bne !+
-        jsr alea
+        jsr rand
         sta palnum
-        jsr alea
+        jsr rand
         and #$0e
         ora #$09                 // 9, 11, 13 or 15
-        sta palpas
+        sta pal_step
 !:      clc
         adc palnum
         and #31
         sta palnum
         tax
         lda #0
-        sta palc
+        sta pal_to
         lda palA,x
-        sta palc+1
+        sta pal_to+1
         lda palB,x
-        sta palc+2
+        sta pal_to+2
         lda palC,x
-        sta palc+3
+        sta pal_to+3
         txa                      // scroller bars: another palette
         eor #21
         tax
         lda palA,x
-        sta palc+4
+        sta pal_to+4
         lda palB,x
-        sta palc+5
+        sta pal_to+5
         lda palC,x
-        sta palc+6
+        sta pal_to+6
         rts
 }
 // symmetric gradient over 16 lines, 4 times
-barres: {
+make_bars: {
         lda pal+4
         ldy #0
-        jsr bande
+        jsr band
         lda pal+5
         ldy #2
-        jsr bande
+        jsr band
         lda pal+6
         ldy #4
-        jsr bande
+        jsr band
         lda #1
         ldy #6
-        jsr bande
+        jsr band
         ldx #0
 !:      lda bars,x
         sta bars+16,x
@@ -844,7 +844,7 @@ barres: {
         cpx #16
         bne !-
         rts
-bande:  sta bars,y
+band:   sta bars,y
         sta bars+1,y
         pha
         tya
@@ -857,7 +857,7 @@ bande:  sta bars,y
 }
 
 // ------------------------------------------------------------------ display: parameters of the shape
-maj_hud: {
+update_hud: {
         lda hud
         bne !+
         rts
@@ -865,17 +865,17 @@ maj_hud: {
         sta hud
         lda am
         ldx #2
-        jsr deux
+        jsr two_digits
         lda ak1
         ldx #9
-        jsr demi
+        jsr half
         lda ak2
         ldx #19
-        jsr demi
+        jsr half
         lda ak3
         ldx #29
-        jsr demi
-        lda nfig
+        jsr half
+        lda nshape
         ldx #0
 !c:     cmp #100
         bcc !+
@@ -897,9 +897,9 @@ maj_hud: {
         tya
         sta SCRT+24*40+21
         rts
-demi:   pha
+half:   pha
         lsr
-        jsr deux
+        jsr two_digits
         pla
         lsr
         lda #$30
@@ -907,7 +907,7 @@ demi:   pha
         lda #$35
 !:      sta SCRT+21*40+3,x
         rts
-deux:   ldy #$2f
+two_digits: ldy #$2f
         sec
 !:      iny
         sbc #10
@@ -918,13 +918,13 @@ deux:   ldy #$2f
         sta SCRT+21*40,x
         rts
 }
-hex_graine: {
-        lda GRAINE+1
+seed_hex: {
+        lda SEED+1
         ldx #0
-        jsr oct
-        lda GRAINE
+        jsr hex_byte
+        lda SEED
         ldx #2
-oct:    pha
+hex_byte: pha
         lsr
         lsr
         lsr
@@ -942,9 +942,9 @@ oct:    pha
         rts
 }
 // scene name (X = 0, 14, 28)
-nom_partie: {
+scene_name: {
         ldy #0
-!:      lda t_noms,x
+!:      lda t_names,x
         sta SCRT+24*40+26,y
         inx
         iny
@@ -956,11 +956,11 @@ nom_partie: {
 //            0123456789012345678901234567890123456789
 t_hud:  .text "M=00  N1=00.0   N2=00.0   N3=00.0       "
 .errorif t_hud+40 != *, "hud"
-t_bas:  .text "SEED 0000     SHAPE 000                 "
-.errorif t_bas+40 != *, "bas"
-t_noms: .text "        TUNNEL        SHAPES SUPERSHAPE 3D"
-.errorif t_noms+42 != *, "noms"
-t_defile:
+t_bottom: .text "SEED 0000     SHAPE 000                 "
+.errorif t_bottom+40 != *, "bottom"
+t_names: .text "        TUNNEL        SHAPES SUPERSHAPE 3D"
+.errorif t_names+42 != *, "names"
+t_scroll:
         .text "      SUPERFORMULA !   ONE SINGLE EQUATION, MILLIONS OF SHAPES...   "
         .text "STARS, FLOWERS, CRYSTALS, SEASHELLS: EVERYTHING IS COMPUTED LIVE BY THE 6510 AT 1 MHZ.   "
         .text "EVERY TIME YOU START THE DEMO, A NEW SEED PICKS THE SHAPES, THE COLOURS, THE ORDER OF THE SCENES AND EVEN THE MUSIC: "

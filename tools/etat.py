@@ -10,5 +10,5 @@ def mem(a, n=1): return urllib.request.urlopen(f"http://{IP}/v1/machine:readmem?
 def texte(a, n): return "".join(chr(c + 64) if 0 < c < 27 else chr(c) if 32 <= c < 64 else " " for c in mem(a, n))
 for _ in range(int(sys.argv[1]) if len(sys.argv) > 1 else 5):
     print(texte(0x6800 + 21 * 40, 40), "|", texte(0x6800 + 24 * 40, 40),
-          {n: mem(sym[n])[0] for n in ("image", "mbars", "cadence")}, flush=True)
+          {n: mem(sym[n])[0] for n in ("frame", "mbars", "draw_frames")}, flush=True)
     time.sleep(3)

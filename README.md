@@ -40,7 +40,7 @@ make d64                         # disk image (needs c1541)
 make deploy ULTIMATE=<address>   # send to a C64 Ultimate (REST API)
 ```
 
-Source comments are in English. Label names are in French, with a glossary at the top of `src/demo.asm`.
+Source comments are in English, and so are the label names.
 
 ## Credits
 

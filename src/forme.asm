@@ -23,9 +23,9 @@ mul168: lda #0
         bne !l-
         rts
 
-forme_etape: {
-        lda etat
-        beq tirer
+shape_step: {
+        lda state
+        beq pick
         cmp #1
         bne !+
         jmp point
@@ -33,35 +33,35 @@ forme_etape: {
         bne !+
         jmp norm
 !:      rts
-tirer:  lda norme                // 1 at 50 Hz, 0 at 60 Hz (less time: 9 branches at most)
+pick:   lda is_pal               // 1 at 50 Hz, 0 at 60 Hz (less time: 9 branches at most)
         beq !+
         lda #1
 !:      clc
         adc #8
-        jsr aleamod
+        jsr rand_mod
         clc
         adc #2
         sta pm                   // m = 2..10 (11 and 12 do not fit in 3 frames per drawing)
         lda #16
-        jsr aleamod
+        jsr rand_mod
         tax
-        lda choixk1,x
+        lda k1_choice,x
         sta pk1
         lda #30
-        jsr aleamod
+        jsr rand_mod
         clc
         adc #1
         sta pk2
-        jsr alea
+        jsr rand
         and #3
-        beq !libre+
-!egal:  lda pk2
+        beq !free+
+!same:  lda pk2
         jmp !p+
-!libre: lda pm
+!free:  lda pm
         and #1
-        bne !egal-               // odd m: n3 = n2, otherwise the curve does not close
+        bne !same-               // odd m: n3 = n2, otherwise the curve does not close
         lda #30
-        jsr aleamod
+        jsr rand_mod
         clc
         adc #1
 !p:     sta pk3
@@ -71,14 +71,14 @@ tirer:  lda norme                // 1 at 50 Hz, 0 at 60 Hz (less time: 9 branche
         sta phh
         sta gmaxl
         sta gmaxh
-        inc etat
+        inc state
         rts
 
 point:  // phase = m * 2k: bits 0-7 within the quarter wave, bit 8 = even or odd quarter
         ldy phl
         lda phh
         lsr
-        bcs !imp+
+        bcs !odd+
         lda lcosl,y
         sta ml
         lda lcosh,y
@@ -88,7 +88,7 @@ point:  // phase = m * 2k: bits 0-7 within the quarter wave, bit 8 = even or odd
         lda lsinh,y
         sta sumh
         jmp !m+
-!imp:   lda lsinl,y
+!odd:   lda lsinl,y
         sta ml
         lda lsinh,y
         sta mh
@@ -141,7 +141,7 @@ point:  // phase = m * 2k: bits 0-7 within the quarter wave, bit 8 = even or odd
 !corr:  ldx #0
         lda t1
         cmp #8
-        bcs !loin+
+        bcs !far+
         // difference/8 -> table of log2(1+2^-d)
         lsr
         ror t0
@@ -151,7 +151,7 @@ point:  // phase = m * 2k: bits 0-7 within the quarter wave, bit 8 = even or odd
         ror t0
         ldy t0
         ldx corr,y
-!loin:  stx t2
+!far:   stx t2
         // sum = L1 + 256 - corr
         lda l1l
         sec
@@ -222,7 +222,7 @@ point:  // phase = m * 2k: bits 0-7 within the quarter wave, bit 8 = even or odd
         sta sumh
         lda #255
         sta rmin
-        inc etat
+        inc state
 !:      rts
 
 norm:   // r = 125 * 2^-(Gmax-G), 8 points per call
@@ -236,17 +236,17 @@ norm:   // r = 125 * 2^-(Gmax-G), 8 points per call
         sta t0
         cmp #5
         lda #6                   // smallest radius allowed
-        bcs !pose+
-        lda expo,y
+        bcs !store+
+        lda exp_tab,y
         ldy t0
         beq !f+
 !d:     lsr
         dey
         bne !d-
 !f:     cmp #6
-        bcs !pose+
+        bcs !store+
         lda #6
-!pose:  sta rN,x
+!store: sta rN,x
         cmp rmin
         bcs !+
         sta rmin
@@ -261,26 +261,26 @@ norm:   // r = 125 * 2^-(Gmax-G), 8 points per call
         bne !b-
         stx kk
         txa
-        bpl !fin+
+        bpl !done+
         // reject shapes that are too thin (mean < 44) or too round
         lda #0
         sta kk
         lda sumh
         cmp #22
-        bcc !rejet+
+        bcc !reject+
         lda rmin
         cmp #104
-        bcs !rejet+
+        bcs !reject+
         lda #3
-        sta etat
-!fin:   rts
-!rejet: lda #0
-        sta etat
+        sta state
+!done:  rts
+!reject: lda #0
+        sta state
         rts
 }
 
 // m1/m2 pointers to multiply by A (signed)
-.macro PoseMul(a,b) {
+.macro SetMul(a,b) {
         eor #$80
         sta a
         eor #$ff
@@ -296,17 +296,17 @@ norm:   // r = 125 * 2^-(Gmax-G), 8 points per call
 }
 
 // Continuous morphing: called on every loop. A new shape starts every second bar.
-forme_vie: {
+shape_morph: {
         lda morph
-        bne !avance+
-        lda etat
+        bne !advance+
+        lda state
         cmp #3
-        bne !fin+
+        bne !done+
         lda mbars
         cmp mbar
-        beq !fin+
+        beq !done+
         lsr
-        bcs !fin+
+        bcs !done+
         lda mbars
         sta mbar
         // rA <- rB, rB <- rN
@@ -327,38 +327,38 @@ forme_vie: {
         dex
         bpl !-
         inc hud
-        inc nfig
+        inc nshape
         lda #0
-        sta etat
+        sta state
         lda #1
         sta morph
-        lda image
-        sta mdern
+        lda frame
+        sta mlast
         lda #0                   // start at t = 0, otherwise the shape jumps for one frame
-        :PoseMul(n1p,n2p)
-        lda partie               // new shape, new colours (except during the introduction and fades)
-        bmi !fin+
+        :SetMul(n1p,n2p)
+        lda scene                // new shape, new colours (except during the introduction and fades)
+        bmi !done+
         lda fade
         ora fadeb
-        bne !fin+
-        jmp palette_douce
-!fin:   rts
-!avance:
-        lda image
+        bne !done+
+        jmp palette_smooth
+!done:  rts
+!advance:
+        lda frame
         tax
         sec
-        sbc mdern
-        stx mdern
+        sbc mlast
+        stx mlast
         clc
         adc morph
         cmp #96
-        bcs !bout+
+        bcs !end+
         sta morph
         tax
         lda ease,x
-        :PoseMul(n1p,n2p)
+        :SetMul(n1p,n2p)
         rts
-!bout:  lda #0
+!end:   lda #0
         sta morph
         ldx #127
 !:      lda rB,x
@@ -370,15 +370,15 @@ forme_vie: {
         rts
 }
 // Load point list number A (2..12 = shape with A branches, 0 and 1 = 3D) unless it is already loaded
-charge_liste: {
+load_list: {
         cmp listn
         bne !+
         rts
 !:      sta listn
         tax
-        lda lnb,x
+        lda list_len,x
         sta nlist
-        lda lpas,x
+        lda list_step,x
         sta plist
         lda lkl,x
         sta lp
@@ -401,19 +401,19 @@ charge_liste: {
         dey
         bpl !-
         lda #0
-        sta rfait
+        sta radii_ok
         rts
 }
 // current radius of the listed points only; nothing to do when the shape is idle
-rayons_liste: {
+list_radii: {
         lda morph
         bne !+
-        lda rfait
-        bne !fin+
-        inc rfait
+        lda radii_ok
+        bne !done+
+        inc radii_ok
         bne !c+
 !:      lda #0
-        sta rfait
+        sta radii_ok
 !c:     ldx nlist
         dex
 !:      stx nit
@@ -430,10 +430,10 @@ rayons_liste: {
         ldx nit
         dex
         bpl !-
-!fin:   rts
+!done:  rts
 }
 // 16 angles per call, with the log for the tunnel
-rayons_tranche: {
+slice_radii: {
         ldx mslice
         lda #16
         sta t0
@@ -454,9 +454,9 @@ rayons_tranche: {
         rts
 }
 // compute a whole shape (at start)
-forme_complete: {
-!:      jsr forme_etape
-        lda etat
+full_shape: {
+!:      jsr shape_step
+        lda state
         cmp #3
         bne !-
         rts

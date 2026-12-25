@@ -12,12 +12,6 @@
 //  $9FE0-$C1FF  unrolled EOR fill (built at start)
 //  $E000-$FEFF  unrolled clear (built at start)
 //  $C300-$C9FF  variables     $CFF0 seed kept from one run to the next
-//  Label names are in French. Glossary:
-//   aretes edges      battement beat     ciel sky          couleur colour    defile scroller
-//   echange swap      efface/vide clear  forme/figure shape  fondu fade      graine seed
-//   hasard randomness image frame        mesure bar        musique music     norme video standard
-//   partie scene      plein solid        police font       rayon radius      remplit fill
-//   tirer pick        tranche slice      alea random byte
 .encoding "screencode_upper"
 .const CHARP=$4000
 .const BUFA=$5000
@@ -28,9 +22,9 @@
 .const SPR=$6c00
 .const FILLA=$9fe0
 .const FILLB=$b100
-.const VIDEA=$e000
-.const VIDEB=$ea00
-.const GRAINE=$cff0
+.const CLEARA=$e000
+.const CLEARB=$ea00
+.const SEED=$cff0
 .const D018P=$80          // screen $6000, charset $4000
 .const D018I=$82          // screen $6000, font (intro)
 .const D018A=$94
@@ -40,14 +34,14 @@
 
 #import "zp.asm"
 .pc = $0801 "BASIC"
-:BasicUpstart(debut)
+:BasicUpstart(start)
 .pc = $0820 "Code"
-debut:
+start:
         sei
         cld
         ldx #$ff
         txs
-        jsr graine_init          // KERNAL and CIAs still running
+        jsr seed_init            // KERNAL and CIAs still running
         lda #$7f
         sta $dc0d
         sta $dd0d
@@ -63,10 +57,10 @@ debut:
         sta $d01a
         // clear the variables (the C64U keeps the previous program in RAM)
         tax
-!:      .for (var p=VARS;p<VARSFIN;p+=256) sta p,x
-        cpx #ZPFIN
+!:      .for (var p=VARS;p<VARSEND;p+=256) sta p,x
+        cpx #ZPEND
         bcs !s+
-        cpx #ZPDEB
+        cpx #ZPSTART
         bcc !s+
         sta $00,x
 !s:     inx
@@ -76,32 +70,32 @@ debut:
         lda seed0+1
         sta rnd+1
         lda $02a6
-        sta norme
+        sta is_pal
         lda $dd00
         and #$fc
         ora #2                   // VIC bank 1
         sta $dd00
         jsr init_tables
-        jsr gen_fill             // before init_ecrans, which clears the buffers
-        jsr init_ecrans
+        jsr gen_fill             // before init_screens, which clears the buffers
+        jsr init_screens
         jsr mus_init
-        jsr hex_graine
+        jsr seed_hex
         jsr irq_init
         lda #$ff
-        sta partie               // introduction
-        jsr partie_intro
-boucle:
-        jsr choisir_partie
-        lda partie
+        sta scene                // introduction
+        jsr scene_intro
+main_loop:
+        jsr choose_scene
+        lda scene
         bne !+
-        jsr partie_tunnel
-        jmp boucle
+        jsr scene_tunnel
+        jmp main_loop
 !:      cmp #1
         bne !+
-        jsr partie_plein
-        jmp boucle
-!:      jsr partie_3d
-        jmp boucle
+        jsr scene_solid
+        jmp main_loop
+!:      jsr scene_3d
+        jmp main_loop
 
 #import "hasard.asm"
 #import "forme.asm"
