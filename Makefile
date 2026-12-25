@@ -6,13 +6,13 @@ CHARGEN ?= $(HOME)/.local/share/vice/C64/chargen-901225-01.bin
 ULTIMATE ?= c64-ultimate.local
 SRC = $(wildcard src/*.asm)
 
-build/superformula.prg: $(SRC) build/police.bin
+build/superformula.prg: $(SRC) build/font.bin
 	java -jar $(KICKASS) src/demo.asm -o $@ -odir ../build -vicesymbols -libdir build | tail -25
 	@test -f $@
 
-build/police.bin: tools/police.py
+build/font.bin: tools/font.py
 	@mkdir -p build
-	python3 tools/police.py $(CHARGEN) build/police.bin build/police.asm
+	python3 tools/font.py $(CHARGEN) build/font.bin build/font.asm
 
 vice: build/superformula.prg
 	x64sc -autostartprgmode 1 -autostart $<

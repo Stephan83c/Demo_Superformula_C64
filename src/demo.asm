@@ -97,9 +97,9 @@ main_loop:
 !:      jsr scene_3d
         jmp main_loop
 
-#import "hasard.asm"
-#import "forme.asm"
-#import "ecran.asm"
-#import "parties.asm"
-#import "musique.asm"
+#import "random.asm"
+#import "shape.asm"
+#import "screen.asm"
+#import "scenes.asm"
+#import "music.asm"
 #import "tables.asm"

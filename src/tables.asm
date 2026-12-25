@@ -2,7 +2,7 @@
 .const LG=48
 .function clip(v,lo,hi) { .return max(lo,min(hi,v)) }
 .function log2(v) { .return log(v)/log(2) }
-#import "police.asm"
+#import "font.asm"
 k1_choice: .byte 1,1,2,2,3,4,5,6,8,10,12,14,16,20,30,40   // n1 = 0.5 .. 20
 invk1:   .byte 255
          .fill 40, min(255,round(128/(i+1)))
@@ -75,7 +75,7 @@ palC:   .byte 3,7,7,3,1,7,3,7,3,1,7,3,7,1,7,1,3,1,1,3,3,7,7,3,3,1,7,1,7,1,1,1
   }
 }
 .pc = $4800 "Font"
-.import binary "police.bin"
+.import binary "font.bin"
 .pc = SPR "Sprites"
 // 4 groups of small stars
 .var star_dots = List().add(List().add(2,3, 17,14), List().add(11,8), List().add(5,16, 20,4), List().add(8,10, 9,9, 9,11, 10,10, 9,10, 21,1))
