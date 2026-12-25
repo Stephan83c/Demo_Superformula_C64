@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------ enchainement
+// ------------------------------------------------------------------ scene sequencing
 choisir_partie: {
 !:      lda #3
         jsr aleamod
@@ -7,7 +7,7 @@ choisir_partie: {
         sta partie
         rts
 }
-// commun a tous les tableaux
+// common to all scenes
 debut_partie: {
         jsr palette_nette
         lda #0
@@ -26,7 +26,7 @@ debut_partie: {
         sta bar0
         rts
 }
-// C = 1 quand le fondu de sortie est termine
+// C = 1 when the fade-out is over
 suite_partie: {
         jsr maj_hud
         jsr fondu
@@ -38,7 +38,7 @@ suite_partie: {
         bne !+
         lda #2
         sta touche
-        jsr alea                 // l'instant de la frappe brasse aussi le hasard
+        jsr alea                 // the moment of the key press also stirs the random generator
         lda rnd
         eor $dc04
         sta rnd
@@ -57,7 +57,7 @@ suite_partie: {
 !sortie: lda fade
         cmp #4
         bne !non-
-        jsr attend_image         // les couleurs noires sont affichees
+        jsr attend_image         // the black colours are on screen
         jsr attend_image
         sec
         rts
@@ -69,26 +69,26 @@ attend_image: {
         rts
 }
 
-// ------------------------------------------------------------------ 0 : introduction
+// ------------------------------------------------------------------ 0: introduction
 partie_intro: {
-        lda #1                   // un fond, texte clair
+        lda #1                   // plain background, light text
         sta mode3d
-        lda #4+8                 // nappe et melodie
+        lda #4+8                 // pad and melody
         sta mniv
         jsr debut_partie
         lda #0
         sta pal
         lda #<t_intro
-        sta m1                   // pointeur de lecture provisoire
+        sta m1                   // temporary read pointer
         lda #>t_intro
         sta m1+1
 !tour:  jsr forme_complete
-        // une lettre par image
+        // one letter per frame
         ldy #0
         lda (m1),y
         cmp #$ff
         beq !attend+
-        sta t3                   // rangee
+        sta t3                   // row
         inc m1
         bne !+
         inc m1+1
@@ -127,7 +127,7 @@ partie_intro: {
         lda #0
         sta tex
 vagues: jsr attend_image
-        // vague de couleurs sur les lettres
+        // colour wave over the letters
         inc tex
         lda tex
         and #3
@@ -184,7 +184,7 @@ t_intro:
         .text "         J. GIELIS, 2003"
         .byte $fe,$ff
 
-// ------------------------------------------------------------------ 1 : tunnel plein ecran, 50 images/s
+// ------------------------------------------------------------------ 1: full-screen tunnel, one drawing per frame
 partie_tunnel: {
         lda #0
         sta mode3d
@@ -194,7 +194,7 @@ partie_tunnel: {
         ldx #0
         jsr nom_partie
         jsr debut_partie
-        jsr alea                 // vitesse et sens au hasard
+        jsr alea                 // random speed and direction
         and #3
         tax
         lda vit,x
@@ -204,7 +204,7 @@ partie_tunnel: {
         tax
         lda vro,x
         sta vrot
-        ldx #0                   // premier dessin avant d'allumer
+        ldx #0                   // first drawing before switching the screen on
         jsr table
         ldx #0
         jsr tunnel
@@ -215,7 +215,7 @@ partie_tunnel: {
         lda image
         sta vum
 !boucle:
-!:      lda image                // image deja passee : on enchaine, un petit retard se rattrape
+!:      lda image                // frame already gone: carry on, a small delay is caught up
         cmp vum
         beq !-
         sta vum
@@ -223,16 +223,16 @@ partie_tunnel: {
         lda rot
         lsr
         tax
-        jsr tunnel               // part juste apres l'IRQ B et devance le faisceau : pas de dechirure
-        jsr table                // pour l'image suivante
+        jsr tunnel               // starts right after IRQ B and stays ahead of the beam: no tearing
+        jsr table                // for the next frame
         jsr forme_vie
         jsr rayons_tranche
         lda fade
         cmp fadeb
         bne !suite+
-        lda rangs                // temps pris par les couleurs
+        lda rangs                // time taken by the colours
         bne !suite+
-!:      lda $d012                // temps libre : figure suivante
+!:      lda $d012                // spare time: next shape
         cmp #90
         bcc !suite+
         cmp #195
@@ -245,7 +245,7 @@ partie_tunnel: {
         jsr forme_etape
         jmp !-
 !suite:
-        lda battement            // le tunnel accelere sur la grosse caisse
+        lda battement            // the tunnel speeds up on the bass drum
         lsr
         ldx vtemps
         bpl !+
@@ -268,9 +268,9 @@ vit:    .byte 1,2,$fe,$ff
 vro:    .byte 1,$ff,2,$fe
 }
 
-// ------------------------------------------------------------------ 2 : deux figures pleines imbriquees
-// Montre le tampon dessine a une cadence fixe : 3 images par dessin. Le temps qui reste sert a calculer la
-// figure suivante (au moins une etape tous les 4 dessins).
+// ------------------------------------------------------------------ 2: two nested solid shapes
+// Show the drawn buffer at a fixed rate: 3 frames per drawing. The time left is used to compute the
+// next shape (at least one step every 4 drawings).
 .const CADENCE=3
 echange: {
         ldx #D018A
@@ -287,7 +287,7 @@ echange: {
         lda force
         and #3
         beq !calcul+
-libre:  lda image                // l'IRQ a-t-elle pris le nouveau tampon ?
+libre:  lda image                // has the IRQ picked up the new buffer?
         cmp cs
         beq !calcul+
         sec
@@ -304,7 +304,7 @@ libre:  lda image                // l'IRQ a-t-elle pris le nouveau tampon ?
         sta vud
         rts
 }
-ecoule: { // A = images ecoulees depuis le dernier appel
+ecoule: { // A = frames elapsed since the last call
         lda image
         tax
         sec
@@ -323,7 +323,7 @@ partie_plein: {
         ldx #14
         jsr nom_partie
         jsr debut_partie
-        lda am                   // pas encore de figure (espace pendant l'introduction) : cercle
+        lda am                   // no shape yet (space pressed during the introduction): circle
         bne !+
         lda #4
 !:      jsr charge_liste
@@ -345,7 +345,7 @@ partie_plein: {
         sta rot2
         jsr forme_vie
         ldx am
-        beq !g+                  // points de la nouvelle figure a mi-transformation
+        beq !g+                  // point list of the new shape halfway through the morph
         lda morph
         beq !+
         cmp #48
@@ -355,7 +355,7 @@ partie_plein: {
         jsr charge_liste
         jsr rayons_liste
         jsr vide
-        // figure exterieure : plan 01
+        // outer shape: bit plane 01
         ldx #$40
         ldy #1
         jsr masques
@@ -365,7 +365,7 @@ partie_plein: {
         ldx rot
         ldy #1
         jsr figure
-        // interieure : plan 10, moins de points, tourne a l'envers et respire
+        // inner shape: bit plane 10, fewer points, turns the other way and breathes
         ldx #$80
         ldy #2
         jsr masques
@@ -387,7 +387,7 @@ partie_plein: {
         sta spron
         rts
 }
-// X = masque du 1er pixel ($40 ou $80), Y = celui du 4e
+// X = mask of the 1st pixel ($40 or $80), Y = mask of the 4th
 masques: {
         stx msk0
         txa
@@ -400,17 +400,17 @@ masques: {
         sty msk3
         rts
 }
-// A = echelle, X = rotation (0-255), Y = pas dans la liste de points
+// A = scale, X = rotation (0-255), Y = step in the point list
 figure: {
         :PoseMul(e1p,e2p)
         stx rota
         sty pas
-        lda #>SQ64               // cette table ajoute 64 d'office
+        lda #>SQ64               // this table already adds 64
         sta m1+1
         ldx #0
         stx ei
 !pt:    stx nit
-        ldy klc,x                // r' = r * echelle / 128
+        ldy klc,x                // r' = r * scale / 128
         lda rcur,y
         ora #$80
         tay
@@ -438,14 +438,14 @@ figure: {
         bcc !pt-
         lda #>SQ
         sta m1+1
-        ldy ei                   // refermer
+        ldy ei                   // close the outline
         lda px
         sta px,y
         lda py
         sta py,y
 }
-// Aretes ei-1 .. 0 : un pixel par colonne, sur [x1,x2[ : chaque colonne recoit un nombre pair de points.
-// Pente 8.8 = dy * 256/dx par la table des carres, puis quatre morceaux deroules, un par pixel de l'octet.
+// Edges ei-1 .. 0: one pixel per column, over [x1,x2[: every column gets an even number of points.
+// 8.8 slope = dy * 256/dx from the quarter-square table, then four unrolled pieces, one per pixel of the byte.
 aretes: {
 !suiv:  dec ei
         bpl !+
@@ -479,12 +479,12 @@ aretes: {
         lda entree,x
         sta saut+1
         ldx ddx
-        cpx #1                   // un seul point : pas de pente
+        cpx #1                   // a single point: no slope
         beq !go+
         lda yy2                  // |dy| * 256/dx
         sec
         sbc yy1
-        ror ty                   // bit 7 = 1 : vers le bas
+        ror ty                   // bit 7 = 1: downwards
         bmi !+
         eor #$ff
         adc #1
@@ -505,7 +505,7 @@ aretes: {
         ldx ddx
         cpx #16
         bcc !+
-        lsr                      // inverse x 8 pour les longues aretes
+        lsr                      // inverse x 8 for long edges
         ror sl
         lsr
         ror sl
@@ -515,7 +515,7 @@ aretes: {
         clc
         bit ty
         bmi !go+
-        lda #0                   // vers le haut : pente negative, retenue a 1
+        lda #0                   // upwards: negative slope, carry set to 1
         sec
         sbc sl
         sta sl
@@ -528,7 +528,7 @@ aretes: {
         ldy yy1
 saut:   jmp ph0
 }
-// La retenue reste constante (0 en descendant, 1 en montant) : pas besoin de clc
+// The carry stays constant (0 going down, 1 going up): no clc needed
 .align $100
 ph0:    lda (cp),y
         eor msk0: #$40
@@ -574,26 +574,26 @@ ph3:    lda (cp),y
         tya
         adc sh
         tay
-        lda cp                   // colonne suivante
+        lda cp                   // next column
         eor #$80
         sta cp
         bmi ph0
         inc cp+1
-        bne ph0                  // toujours
+        bne ph0                  // always
 finar:  jmp aretes
 .errorif floor(ph0/256) != floor(ph3/256), "traceur a cheval sur deux pages"
 entree: .fill 64, <List().add(ph0,ph1,ph2,ph3).get(mod(i,4))
 
-// ------------------------------------------------------------------ 3 : supershape 3D, 11 x 40 points, faces arriere cachees
-//  X = r1(th) cos(th) . r2(ph) cos(ph)    Y = r1(th) sin(th) . r2(ph) cos(ph)    Z = r2(ph) sin(ph)
-//  puis bascule : y ecran = Y sin(inclinaison) + Z cos(inclinaison), inclinaison de -17 a 54 degres
+// ------------------------------------------------------------------ 3: 3D supershape, 11 x 40 points, hidden back faces
+// X = r1(th) cos(th) . r2(ph) cos(ph)    Y = r1(th) sin(th) . r2(ph) cos(ph)    Z = r2(ph) sin(ph)
+// then tilt: screen y = Y sin(tilt) + Z cos(tilt), tilt from -17 to 54 degrees
 partie_3d: {
         lda #1
         sta mode3d
         lda #0
         sta spron
         jsr vide_tampons
-        lda #2+4+8               // tableau calme : sans batterie
+        lda #2+4+8               // quiet scene: no drums
         sta mniv
         ldx #28
         jsr nom_partie
@@ -628,7 +628,7 @@ partie_3d: {
 dessin_3d: {
         jsr rayons_liste
         jsr vide
-        // 40 meridiens : ax = r cos, bz = r sin (profondeur), by = bz * sin(inclinaison)
+        // 40 meridians: ax = r cos, bz = r sin (depth), by = bz * sin(tilt)
         ldx rot2
         lda sinT,x
         :PoseMul(e1p,e2p)
@@ -657,7 +657,7 @@ dessin_3d: {
         sta by,x
         dex
         bpl !m-
-        // echelle : le plus grand rayon des paralleles remplit l'image
+        // scale: the largest radius of the parallels fills the picture
         ldx #10
         lda #0
         sta t0
@@ -674,22 +674,22 @@ dessin_3d: {
         lda invmx,x
         ldy norme
         bne !+
-        lsr                      // 60 Hz : x 7/8
+        lsr                      // 60 Hz: x 7/8
         lsr
         lsr
         eor #$ff
         sec
         adc invmx,x
 !:      sec
-        sbc #7                   // place pour la pulsation
+        sbc #7                   // room for the pulse
         clc
         adc battement
         sta echelle
-        // paralleles
+        // parallels
         lda #10
         sta jring
 !j:     ldx jring
-        lda phi,x                // angle pair, -28..28 sur 128
+        lda phi,x                // even angle, -28..28 out of 128
         and #127
         tay
         lda echelle
@@ -706,7 +706,7 @@ dessin_3d: {
         :Mul(m1,m2)              // Z
         sta t0
         ldy cosb,x
-        :Mul(m1,m2)              // rayon du parallele
+        :Mul(m1,m2)              // radius of the parallel
         sta t1
         lda t0
         :PoseMul(m1,m2)
@@ -714,8 +714,8 @@ dessin_3d: {
         ldy cosT,x
         :Mul(m1,m2)
         sta sj
-        dec sj                   // la retenue vaut 1 au moment de l'ajouter
-        // seuil de visibilite : on ne voit un point que si r sin(th) > tan(ph) tan(inclinaison)
+        dec sj                   // the carry is 1 when this is added
+        // visibility threshold: a point is seen only if r sin(th) > tan(ph) tan(tilt)
         lda tanT,x
         :PoseMul(m1,m2)
         ldx jring
@@ -736,7 +736,7 @@ dessin_3d: {
         asl                      // x 6
         eor #$80
         sta seuil
-        lda t1                   // multiplier par le rayon du parallele : adresses posees dans la boucle
+        lda t1                   // multiply by the radius of the parallel: addresses patched into the loop
         eor #$80
         sta f1
         sta f3
@@ -748,7 +748,7 @@ dessin_3d: {
         ldx merid
 !i:     lda bz,x
         cmp seuil
-        bcc !cache+              // ensuite C = 1 jusqu'au bout
+        bcc !cache+              // from here on C = 1 to the end
         stx nit
         ldy by,x
         lda f1: SQ64,y

@@ -1,8 +1,8 @@
-// Superformule : r(phi) = ( |cos(m phi/4)|^n2 + |sin(m phi/4)|^n3 )^(-1/n1)
-// Calcul en logarithmes (1/256 d'octave), 128 angles, une petite etape par appel.
+// Superformula: r(phi) = ( |cos(m phi/4)|^n2 + |sin(m phi/4)|^n3 )^(-1/n1)
+// Computed in logarithms (1/256 octave), 128 angles, one small step per call.
 // n1 = k1/2, n2 = k2/2, n3 = k3/2.
 
-// 16 x 8 -> 24 bits : p2:p1:p0 = mh:ml * mn
+// 16 x 8 -> 24 bits: p2:p1:p0 = mh:ml * mn
 mul168: lda #0
         sta p1
         sta p2
@@ -33,7 +33,7 @@ forme_etape: {
         bne !+
         jmp norm
 !:      rts
-tirer:  lda norme                // 1 en 50 Hz, 0 en 60 Hz (moins de temps : 9 branches au plus)
+tirer:  lda norme                // 1 at 50 Hz, 0 at 60 Hz (less time: 9 branches at most)
         beq !+
         lda #1
 !:      clc
@@ -41,7 +41,7 @@ tirer:  lda norme                // 1 en 50 Hz, 0 en 60 Hz (moins de temps : 9 b
         jsr aleamod
         clc
         adc #2
-        sta pm                   // m = 2..10 (11 et 12 ne tiennent pas en 3 images par dessin)
+        sta pm                   // m = 2..10 (11 and 12 do not fit in 3 frames per drawing)
         lda #16
         jsr aleamod
         tax
@@ -59,7 +59,7 @@ tirer:  lda norme                // 1 en 50 Hz, 0 en 60 Hz (moins de temps : 9 b
         jmp !p+
 !libre: lda pm
         and #1
-        bne !egal-               // m impair : n3 = n2, sinon la courbe ne se referme pas
+        bne !egal-               // odd m: n3 = n2, otherwise the curve does not close
         lda #30
         jsr aleamod
         clc
@@ -74,7 +74,7 @@ tirer:  lda norme                // 1 en 50 Hz, 0 en 60 Hz (moins de temps : 9 b
         inc etat
         rts
 
-point:  // phase = m * 2k : bits 0-7 dans le quart d'onde, bit 8 = quart pair ou impair
+point:  // phase = m * 2k: bits 0-7 within the quarter wave, bit 8 = even or odd quarter
         ldy phl
         lda phh
         lsr
@@ -116,7 +116,7 @@ point:  // phase = m * 2k : bits 0-7 dans le quart d'onde, bit 8 = quart pair ou
         lsr p2
         ror p1
         ror p0
-        // min des deux (logs negatifs), et ecart
+        // minimum of the two (negative logs), and their difference
         lda p0
         sec
         sbc l1l
@@ -124,7 +124,7 @@ point:  // phase = m * 2k : bits 0-7 dans le quart d'onde, bit 8 = quart pair ou
         lda p1
         sbc l1h
         bcs !min1+
-        // L2 plus petit : ecart = L1-L2
+        // L2 smaller: difference = L1-L2
         lda l1l
         sec
         sbc p0
@@ -142,7 +142,7 @@ point:  // phase = m * 2k : bits 0-7 dans le quart d'onde, bit 8 = quart pair ou
         lda t1
         cmp #8
         bcs !loin+
-        // ecart/8 -> table de log2(1+2^-d)
+        // difference/8 -> table of log2(1+2^-d)
         lsr
         ror t0
         lsr
@@ -152,7 +152,7 @@ point:  // phase = m * 2k : bits 0-7 dans le quart d'onde, bit 8 = quart pair ou
         ldy t0
         ldx corr,y
 !loin:  stx t2
-        // somme = L1 + 256 - corr
+        // sum = L1 + 256 - corr
         lda l1l
         sec
         sbc t2
@@ -184,17 +184,17 @@ point:  // phase = m * 2k : bits 0-7 dans le quart d'onde, bit 8 = quart pair ou
         sta Gl,x
         lda p2
         sta Gh,x
-        txa                      // r(-phi) = r(phi) : 65 points suffisent
+        txa                      // r(-phi) = r(phi): 65 points are enough
         eor #$7f
         tay
         iny
-        bmi !+                   // k = 0 : pas de miroir
+        bmi !+                   // k = 0: no mirror
         lda p1
         sta Gl,y
         lda p2
         sta Gh,y
 !:      lda p2
-        // log r = +G : (somme)^(-1/n1), et le log de la somme est negatif
+        // log r = +G: (sum)^(-1/n1), and the log of the sum is negative
         cmp gmaxh
         bcc !+
         bne !max+
@@ -225,7 +225,7 @@ point:  // phase = m * 2k : bits 0-7 dans le quart d'onde, bit 8 = quart pair ou
         inc etat
 !:      rts
 
-norm:   // r = 125 * 2^-(Gmax-G), 8 points par appel
+norm:   // r = 125 * 2^-(Gmax-G), 8 points per call
         ldx kk
 !b:     lda gmaxl
         sec
@@ -235,7 +235,7 @@ norm:   // r = 125 * 2^-(Gmax-G), 8 points par appel
         sbc Gh,x
         sta t0
         cmp #5
-        lda #6                   // rayon plancher
+        lda #6                   // smallest radius allowed
         bcs !pose+
         lda expo,y
         ldy t0
@@ -262,7 +262,7 @@ norm:   // r = 125 * 2^-(Gmax-G), 8 points par appel
         stx kk
         txa
         bpl !fin+
-        // refuser les figures trop maigres (moyenne < 44) ou trop rondes
+        // reject shapes that are too thin (mean < 44) or too round
         lda #0
         sta kk
         lda sumh
@@ -279,7 +279,7 @@ norm:   // r = 125 * 2^-(Gmax-G), 8 points par appel
         rts
 }
 
-// pointeurs m1/m2 pour multiplier par A (signe)
+// m1/m2 pointers to multiply by A (signed)
 .macro PoseMul(a,b) {
         eor #$80
         sta a
@@ -288,14 +288,14 @@ norm:   // r = 125 * 2^-(Gmax-G), 8 points par appel
         adc #1
         sta b
 }
-// A = y * b / 128, y = valeur + 128 dans Y (resultat signe)
+// A = y * b / 128, with y + 128 in Y (signed result)
 .macro Mul(a,b) {
         lda (a),y
         sec
         sbc (b),y
 }
 
-// Transformation continue : appelee a chaque tour de boucle. Une nouvelle figure part tous les deux debuts de mesure.
+// Continuous morphing: called on every loop. A new shape starts every second bar.
 forme_vie: {
         lda morph
         bne !avance+
@@ -334,9 +334,9 @@ forme_vie: {
         sta morph
         lda image
         sta mdern
-        lda #0                   // depart a t = 0, sinon la figure saute d'une image
+        lda #0                   // start at t = 0, otherwise the shape jumps for one frame
         :PoseMul(n1p,n2p)
-        lda partie               // nouvelle figure, nouvelles couleurs (sauf introduction et fondus)
+        lda partie               // new shape, new colours (except during the introduction and fades)
         bmi !fin+
         lda fade
         ora fadeb
@@ -369,7 +369,7 @@ forme_vie: {
         bpl !-
         rts
 }
-// Charge la liste de points numero A (2..12 = figure a A branches, 0 = 3D) si elle ne l'est pas deja
+// Load point list number A (2..12 = shape with A branches, 0 and 1 = 3D) unless it is already loaded
 charge_liste: {
         cmp listn
         bne !+
@@ -404,7 +404,7 @@ charge_liste: {
         sta rfait
         rts
 }
-// rayon courant des seuls points de la liste ; rien a faire quand la figure est au repos
+// current radius of the listed points only; nothing to do when the shape is idle
 rayons_liste: {
         lda morph
         bne !+
@@ -432,7 +432,7 @@ rayons_liste: {
         bpl !-
 !fin:   rts
 }
-// 16 angles par appel, avec le log pour le tunnel
+// 16 angles per call, with the log for the tunnel
 rayons_tranche: {
         ldx mslice
         lda #16
@@ -453,7 +453,7 @@ rayons_tranche: {
         stx mslice
         rts
 }
-// calcule une forme en entier (demarrage)
+// compute a whole shape (at start)
 forme_complete: {
 !:      jsr forme_etape
         lda etat

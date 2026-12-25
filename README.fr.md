@@ -41,6 +41,8 @@ make d64                          # disquette (demande c1541)
 make deploy ULTIMATE=<adresse>    # envoi vers un C64 Ultimate (API REST)
 ```
 
+Les commentaires du code sont en anglais ; les noms d'étiquettes sont en français (glossaire en tête de `src/demo.asm`).
+
 ## Crédits
 
 Code et musique : Stéphan, avec l'aide de Claude. Superformule : Johan Gielis, 2003. Licence : [GPL-3.0](LICENSE).

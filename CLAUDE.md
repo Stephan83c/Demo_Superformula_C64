@@ -26,7 +26,7 @@ figures, couleurs, ordre des tableaux, musique. Créée le 2026-12-25. Base comm
 - Musique : voix 1 batterie + basse, voix 2 nappe, voix 3 mélodie seule (glissé, vibrato, écho). Première version jugée « trop sèche ».
 - Vibrato de la mélodie : ±3-4 cents au plus, après 24 images ; ±13 cents et des échos qui glissent donnaient une mélodie qui tangue.
 - Couleurs : 32 palettes (`palA/B/C`), parcourues sans répétition, nouvelle palette à chaque figure (8 palettes gardées 30 s : « souvent les mêmes »).
-- Changement de palette par fondu enchaîné (`enchaine`, 4 étapes de 6 images, tables `mel*`). Textes de la démo en **anglais**.
+- Changement de palette par fondu enchaîné (`enchaine`, 4 étapes de 6 images, tables `mel*`). Textes de la démo et **commentaires du code en anglais** (dépôt public) ; étiquettes en français, glossaire dans `demo.asm`.
 - **60 Hz détecté au démarrage** (`norme` = `$02A6`, 0 = 60 Hz ; réglages en tête de `gen_fill`) : figures de rayon 48 au lieu de 55, 36 méridiens
   au lieu de 40, 9 branches au plus, un appel de musique sur six sauté, fréquences x 247/256. Le 50 Hz est la version de référence : ne rien lui enlever.
   Essais : `tools/vues.py ... ntsc`, `tools/mesure.py graine ntsc`.

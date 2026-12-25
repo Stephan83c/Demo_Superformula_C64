@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Captures VICE sans fenêtre : vues.py dossier nombre pause_s [partie] [ntsc]
-Lance la démo en warp, photographie l'écran toutes les pause_s secondes et relit quelques variables.
-partie = 0, 1 ou 2 : ne garde que ce tableau (les autres sont abrégés)."""
+"""VICE screenshots without a window: vues.py folder count pause_s [scene] [ntsc]
+Runs the demo in warp mode, takes a screenshot every pause_s seconds and reads back a few variables.
+scene = 0, 1 or 2: keep only that scene (the others are cut short)."""
 import re, socket, subprocess, sys, time
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent
@@ -15,7 +15,7 @@ def cmd(*lignes):
         while time.time() < fin:
             try: rep += s.recv(65536)
             except socket.timeout:
-                if INVITE.search(rep): break       # invite puis silence
+                if INVITE.search(rep): break       # prompt, then silence
         tout += rep
     s.sendall(b"x\n"); time.sleep(0.05); s.close()
     return tout.decode("latin1")

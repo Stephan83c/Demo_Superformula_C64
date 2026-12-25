@@ -21,7 +21,7 @@ expo:   .fill 256, round(125*pow(2,-i/256))
 cosb:   .fill 320, 128+round(127*cos(i*2*PI/256))
 sinb:   .fill 256, 128+round(127*sin(i*2*PI/256))
 .function incl(i) { .return 0.32+0.62*sin(i*2*PI/256) }
-sinT:   .fill 256, round(127*sin(incl(i)))                // signe : va dans PoseMul
+sinT:   .fill 256, round(127*sin(incl(i)))                // signed: goes into PoseMul
 cosT:   .fill 256, 128+round(127*cos(incl(i)))
 tanT:   .fill 256, round(127*tan(incl(i))/1.5)
 .var kph = List().add(-28,-23,-17,-11,-6,0,6,11,17,23,28)
@@ -32,15 +32,15 @@ mcl:    .fill 64, mod(floor(i/4),2)*128
 mch:    .fill 64, floor(i/8)
 hcl:    .fill 128, mod(floor(i/8),2)*128
 hch:    .fill 128, floor(i/16)
-hbit:   .fill 128, mod(i,8)==7 ? 3 : 192>>mod(i,8)      // points larges de 2 pixels
+hbit:   .fill 128, mod(i,8)==7 ? 3 : 192>>mod(i,8)      // dots 2 pixels wide
 invmx:  .fill 128, i<53 ? 125 : floor(53*125/i)
 sombre: .byte 0,15,9,14,6,11,0,10,9,0,8,0,11,5,6,12
-// 32 palettes du sombre au clair (le fond est noir) ; la 3e couleur va en RAM couleur multicolore : 0 a 7
+// 32 palettes from dark to light (black background); the 3rd colour goes to multicolour colour RAM: 0 to 7
 palA:   .byte 6,2,9,6,11,2,6,4,9,11,6,2,9,6,11,4,2,9,6,11,9,2,6,4,9,2,11,4,6,11,8,6
 palB:   .byte 14,10,5,4,12,8,5,10,14,13,8,4,8,14,5,14,14,10,13,8,4,5,10,5,12,15,14,8,12,10,13,3
 palC:   .byte 3,7,7,3,1,7,3,7,3,1,7,3,7,1,7,1,3,1,1,3,3,7,7,3,3,1,7,1,7,1,1,1
 
-// Fondu enchaine : melange[etape][depart*16+arrivee] = couleur du C64 la plus proche du melange 1/4, 1/2, 3/4
+// Cross-fade: melange[step][from*16+to] = C64 colour closest to the 1/4, 1/2, 3/4 mix
 .var rvb = List().add($000000,$ffffff,$68372b,$70a4b2,$6f3d86,$588d43,$352879,$b8c76f,$6f4f25,$433900,$9a6759,$444444,$6c6c6c,$9ad284,$6c5eb5,$959595)
 .function comp(c,k) { .return mod(floor(rvb.get(c)/pow(256,k)),256) }
 .function proche(a,b,t,n) {
@@ -59,10 +59,10 @@ palC:   .byte 3,7,7,3,1,7,3,7,3,1,7,3,7,1,7,1,3,1,1,3,3,7,7,3,3,1,7,1,7,1,1,1
   }
   .return m
 }
-.pc = CHARP "Jeu du tunnel"
+.pc = CHARP "Tunnel charset"
 .var bay = List().add(0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5)
 .for (var c=0;c<256;c++) {
-  .var ph = mod(c,128)/128*6            // 0..6 : couleurs 0 1 2 3 2 1
+  .var ph = mod(c,128)/128*6            // 0..6: colours 0 1 2 3 2 1
   .for (var y=0;y<8;y++) {
     .var o=0
     .for (var x=0;x<4;x++) {
@@ -74,10 +74,10 @@ palC:   .byte 3,7,7,3,1,7,3,7,3,1,7,3,7,1,7,1,3,1,1,3,3,7,7,3,3,1,7,1,7,1,1,1
     .byte c==0 ? 0 : o
   }
 }
-.pc = $4800 "Police"
+.pc = $4800 "Font"
 .import binary "police.bin"
 .pc = SPR "Sprites"
-// 4 groupes de petites etoiles
+// 4 groups of small stars
 .var et = List().add(List().add(2,3, 17,14), List().add(11,8), List().add(5,16, 20,4), List().add(8,10, 9,9, 9,11, 10,10, 9,10, 21,1))
 .for (var s=0;s<4;s++) {
   .for (var y=0;y<21;y++) .for (var b=0;b<3;b++) {
@@ -88,8 +88,8 @@ palC:   .byte 3,7,7,3,1,7,3,7,3,1,7,3,7,1,7,1,3,1,1,3,3,7,7,3,3,1,7,1,7,1,1,1
   }
   .byte 0
 }
-// Tunnel : pour chaque case, valeur = f(distance) + log(rayon(angle)) + temps
-.pc = $7000 "Tunnel deroule"
+// Tunnel: for each cell, value = f(distance) + log(radius(angle)) + time
+.pc = $7000 "Unrolled tunnel"
 tunnel:
 .for (var r=0;r<20;r++) .for (var c=0;c<40;c++) {
   .var dx=c-19.5
@@ -103,9 +103,9 @@ tunnel:
 }
         rts
 
-// ------------------------------------------------------------------ tables des figures
+// ------------------------------------------------------------------ shape tables
 .align $100
-CA1l:   .fill 256, <floor(i*i/4)                         // a*b = CA1[a+b] - CA2[a-b] sur 16 bits
+CA1l:   .fill 256, <floor(i*i/4)                         // a*b = CA1[a+b] - CA2[a-b] on 16 bits
 CA1h:   .fill 256, >floor(i*i/4)
 CA2l:   .fill 256, <floor((i<128?i:256-i)*(i<128?i:256-i)/4)
 CA2h:   .fill 256, >floor((i<128?i:256-i)*(i<128?i:256-i)/4)
@@ -114,15 +114,15 @@ inverse: .fill 64, i<2 ? 0 : (i<16 ? round(256/i) : round(2048/i))
 mel1:   .fill 256, proche(floor(i/16),mod(i,16),0.25,16)
 mel2:   .fill 256, proche(floor(i/16),mod(i,16),0.5,16)
 mel3:   .fill 256, proche(floor(i/16),mod(i,16),0.75,16)
-mel1m:  .fill 128, proche(floor(i/16),mod(i,16),0.25,8)       // 3e couleur : 0 a 7 seulement
+mel1m:  .fill 128, proche(floor(i/16),mod(i,16),0.25,8)       // 3rd colour: 0 to 7 only
 mel2m:  .fill 128, proche(floor(i/16),mod(i,16),0.5,8)
 mel3m:  .fill 128, proche(floor(i/16),mod(i,16),0.75,8)
 
-// Points d'une figure a m branches : toujours sur les pointes et les creux
-.var parbr = List().add(0,0,16,12,8,8,6,6,4,4,4,4,4)      // points par branche
-lnb:    .byte 51,47                                       // 0 et 1 : 3D en 50 et 60 Hz
+// Points of a shape with m branches: always on the tips and in the hollows
+.var parbr = List().add(0,0,16,12,8,8,6,6,4,4,4,4,4)      // points per branch
+lnb:    .byte 51,47                                       // 0 and 1: 3D at 50 and 60 Hz
         .fill 11, (i+2)*parbr.get(i+2)
-lpas:   .byte 1,1,2,2,2,2,3,3,2,2,2,2,2                   // figure interieure : un point sur 2 ou 3
+lpas:   .byte 1,1,2,2,2,2,3,3,2,2,2,2,2                   // inner shape: one point out of 2 or 3
 .var ak = List()
 .var aa = List()
 .for (var m=0;m<13;m++) {
@@ -140,7 +140,7 @@ lkl:    .fill 13, <ak.get(i)
 lkh:    .fill 13, >ak.get(i)
 lal:    .fill 13, <aa.get(i)
 lah:    .fill 13, >aa.get(i)
-// Tunnel : Tt = LL + temps, deroule (la retenue ne decale que d'une unite)
+// Tunnel: Tt = LL + time, unrolled (the carry only shifts by one unit)
 table:  clc
         .for (var i=0;i<128;i++) {
         lda LL+i
@@ -149,4 +149,4 @@ table:  clc
         sta Tt+128+i
         }
         rts
-.errorif * > FILLA, "tables des figures"
+.errorif * > FILLA, "shape tables too long"

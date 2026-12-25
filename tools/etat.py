@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""État de la démo sur le vrai C64 Ultimate, par l'API REST (chaque lecture arrête un instant le processeur)."""
+"""State of the demo on a real C64 Ultimate, through the REST API (every read briefly stops the CPU)."""
 import os, re, sys, time, urllib.request
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent

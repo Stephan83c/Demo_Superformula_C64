@@ -1,5 +1,5 @@
-// Graine : horloges CIA, jiffies, ligne raster, dephasage TOD/processeur, bruit du SID, plus la graine precedente
-// (conservee en $CFF0 : deux lancements sans couper le courant donnent toujours deux tirages differents).
+// Seed: CIA timers, jiffies, raster line, TOD/CPU phase, SID noise, plus the previous seed
+// (kept at $CFF0: two runs without a power cycle always give two different draws).
 graine_init: {
         lda GRAINE
         clc
@@ -11,16 +11,16 @@ graine_init: {
         eor $dc05
         eor $a2
         sta rnd+1
-        lda $dc08                // relance la lecture du TOD
+        lda $dc08                // restart TOD reading
         lda #1
         sta $dd08
-        // SID : bruit libre en voix 3
+        // SID: free-running noise on voice 3
         lda #$ff
         sta $d40e
         sta $d40f
         lda #$80
         sta $d412
-        // RAM jamais initialisee
+        // RAM that was never initialised
         ldx #0
 !:      lda $c000,x
         jsr brasse
@@ -28,7 +28,7 @@ graine_init: {
         jsr brasse
         inx
         bne !-
-        // attendre deux tops du TOD (secteur) : leur phase est aleatoire face au processeur
+        // wait for two TOD ticks (mains): their phase is random against the CPU
         ldy #2
 !t:     lda $dc08
         sta t0
@@ -37,7 +37,7 @@ graine_init: {
 !w:     inx
         bne !+
         inc t1
-        beq !abandon+            // TOD arrete : ne pas bloquer
+        beq !abandon+            // TOD stopped: do not hang
 !:      lda $dc08
         cmp t0
         beq !w-
@@ -69,7 +69,7 @@ brasse: eor rnd
         sta rnd
         jmp alea
 }
-// xorshift 16 bits (7,9,8) : A = octet pseudo-aleatoire ; X, Y conserves
+// 16-bit xorshift (7,9,8): A = pseudo-random byte; X, Y preserved
 alea:   lda rnd+1
         lsr
         lda rnd
@@ -83,7 +83,7 @@ alea:   lda rnd+1
         sta rnd+1
         eor rnd
         rts
-// A = nombre de 0 a A-1 (A <= 255)
+// A = number from 0 to A-1 (A <= 255)
 aleamod: {
         sta mn
         jsr alea

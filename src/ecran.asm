@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------ initialisations
+// ------------------------------------------------------------------ initialisation
 init_tables: {
         lda #>SQ
         sta m1+1
@@ -10,7 +10,7 @@ init_tables: {
         sta e1p+1
         sta e2p+1
         ldx #127
-!:      lda #60                  // au depart : un cercle
+!:      lda #60                  // to begin with: a circle
         sta rA,x
         sta rB,x
         sta rcur,x
@@ -31,7 +31,7 @@ init_ecrans: {
         .for (var p=0;p<4;p++) sta $d800+p*256,x
         inx
         bne !-
-        // grille 16 x 16 : code = colonne*16 + ligne
+        // 16 x 16 grid: code = column*16 + row
         lda #<(SCRV+2*40+12)
         sta cp
         lda #>(SCRV+2*40+12)
@@ -56,7 +56,7 @@ init_ecrans: {
         inx
         cpx #16
         bne !l-
-        // lignes de texte
+        // text lines
         ldx #39
 !:      lda t_hud,x
         sta SCRT+21*40,x
@@ -92,8 +92,8 @@ vide_tampons: {
         lda #>BUFB
         sta bufhi
 }
-// Efface le tampon de dessin : seulement les cases du cercle (rayon 55), 2 colonnes par page (X = 0 et 128).
-// La page 0 ne sert qu'a la colonne 1, la page 7 qu'a la colonne 14.
+// Clear the drawing buffer: only the cells of the circle (radius 55), 2 columns per page (X = 0 and 128).
+// Page 0 is only used by column 1, page 7 only by column 14.
 vide:   lda bufhi
         cmp #>BUFB
         beq videb
@@ -120,8 +120,8 @@ remplit: {
         ldx #0
         jmp (entrees+2)
 }
-// Fabrique au demarrage le remplisseur EOR (lda #0, puis eor adr,x / sta adr,x) et l'effaceur (sta adr,x) de chaque tampon
-// En 60 Hz (13 % de temps en moins par image) le cercle est plus petit : rayon 48 au lieu de 55.
+// Build at start the EOR filler (lda #0, then eor adr,x / sta adr,x) and the clearer (sta adr,x) of each buffer
+// At 60 Hz (13% less time per frame) the circle is smaller: radius 48 instead of 55.
 gen_fill: {
         lda #47
         sta echext
@@ -169,7 +169,7 @@ gen_fill: {
         ldy #>VIDEB
         ldx #>BUFB
         clc
-fabrique:                        // C = 1 : remplisseur
+fabrique:                        // C = 1: filler
         sta cp
         sty cp+1
         stx t1
@@ -179,7 +179,7 @@ fabrique:                        // C = 1 : remplisseur
         ldx #0
 !page:  cpx #1
         bne !+
-        ldy t3                   // entree de la page 1
+        ldy t3                   // entry point of page 1
         lda cp
         sta entrees,y
         lda cp+1
@@ -189,7 +189,7 @@ fabrique:                        // C = 1 : remplisseur
         sty t3
 !:      cpx #7
         bne !+
-        ldy #4                   // avant la page 7 : cpx #128 / bne +1 / rts
+        ldy #4                   // before page 7: cpx #128 / bne +1 / rts
 !r:     lda fin,y
         sta (cp),y
         dey
@@ -246,7 +246,7 @@ basp60: .byte 65,101,111,114,114,111,101,65
 .errorif VIDEA+LFILL*3+6 > VIDEB, "effaceurs"
 .errorif VIDEB+LFILL*3+6 > $fffa, "effaceurs"
 
-// ------------------------------------------------------------------ interruptions
+// ------------------------------------------------------------------ interrupts
 irq_init: {
         lda #<irq_a
         sta $fffe
@@ -280,7 +280,7 @@ irq_init: {
 }
 rien:   rti
 
-// Ligne 211 : la rangee 20 est vide, on y passe a l'ecran texte
+// Line 211: row 20 is empty, switch to the text screen there
 irq_a:  pha
         txa
         pha
@@ -290,7 +290,7 @@ irq_a:  pha
         ldx #212
 !:      cpx $d012
         bne !-
-        .fill 23, NOP            // ecrire dans la bordure : $D018 change en pleine ligne laisse un pixel parasite
+        .fill 23, NOP            // write in the border: changing $D018 mid-line leaves a stray pixel
         sta $d021
         lda #D018T
         sta $d018
@@ -313,7 +313,7 @@ irq_a:  pha
         pla
         rti
 
-// Ligne 225 : barres dans les lettres du defilement, puis decor de l'image suivante, sprites, musique
+// Line 225: raster bars in the scroller letters, then set-up of the next frame, sprites, music
 irq_b:  pha
         txa
         pha
@@ -325,13 +325,13 @@ irq_b:  pha
         and #31
         tay
         ldx #226
-        // Pendant la ligne N, couleur de la ligne N+1 ecrite dans la bordure (cycles 57-63) : les 7 cycles
-        // d'incertitude de l'attente restent invisibles. Lignes 227 et 235 : badlines, le VIC fait l'attente.
+        // During line N, the colour of line N+1 is written in the border (cycles 57-63): the 7 cycles
+        // of jitter of the wait stay invisible. Lines 227 and 235: badlines, the VIC does the waiting.
         .for (var n=226;n<=242;n++) {
 !w:             cpx $d012
                 bne !w-
                 .if (n==226) {
-                        lda xs   // 38 colonnes + defilement fin (ligne vide de la petite police)
+                        lda xs   // 38 columns + fine scroll (empty line of the small font)
                         sta $d016
                         .fill 17, NOP
                         lda bars,y
@@ -353,7 +353,7 @@ irq_b:  pha
         lda battement
         beq !+
         dec battement
-!:      lda norme                // 0 = 60 Hz : un appel sur six saute, meme tempo
+!:      lda norme                // 0 = 60 Hz: one call in six is skipped, same tempo
         bne !+
         dec nt
         bpl !+
@@ -361,7 +361,7 @@ irq_b:  pha
         sta nt
         bne !s+
 !:      jsr mus_joue
-!s:     // decor de l'image suivante, une fois la ligne 250 passee (ou deja en haut de l'image suivante)
+!s:     // set-up of the next frame, once line 250 has passed (or already at the top of the next frame)
 !:      bit $d011
         bmi !+
         lda $d012
@@ -389,7 +389,7 @@ irq_b:  pha
         sta $d019
         inc image
         jsr sprites
-        lda #$7f                 // barre d'espace
+        lda #$7f                 // space bar
         sta $dc00
         lda $dc01
         and #$10
@@ -411,7 +411,7 @@ irq_b:  pha
         pla
         rti
 
-// ------------------------------------------------------------------ defilement (2 lignes)
+// ------------------------------------------------------------------ scroller (2 rows)
 defile: {
         lda xs
         sec
@@ -459,18 +459,18 @@ defile: {
         rts
 }
 
-// ------------------------------------------------------------------ ciel : 8 petits groupes d'etoiles en sprites,
-// une bande de 20 lignes chacun, trois vitesses (parallaxe), derriere les figures ; etoiles fixes qui scintillent.
+// ------------------------------------------------------------------ sky: 8 small groups of stars as sprites,
+// one 20-line band each, three speeds (parallax), behind the shapes; fixed stars that twinkle.
 .const NET=44
 sprites: {
         lda spron
         beq !+
-        lda fade                 // le ciel s'eteint avec le decor
+        lda fade                 // the sky fades out with the scene
         beq !oui+
         lda #0
 !:      sta $d015
         rts
-!oui:   lda ciel                 // 4 sprites par image, a tour de role
+!oui:   lda ciel                 // 4 sprites per frame, taking turns
         eor #1
         sta ciel
         ora #6
@@ -481,7 +481,7 @@ sprites: {
         sta sprf,x
         lda sprx,x
         adc #0
-        cmp #174                 // 348 pixels : sorti a droite
+        cmp #174                 // 348 pixels: off the right edge
         bcc !+
         lda #0
 !:      sta sprx,x
@@ -493,7 +493,7 @@ sprites: {
         eor bitsp,x
 !:      sta it1
         lda sprf,x
-        asl                      // demi-pixel
+        asl                      // half pixel
         lda it0
         adc #0
         sta it0
@@ -509,7 +509,7 @@ sprites: {
         sta $d010
         lda #$ff
         sta $d015
-        // une etoile fixe change d'eclat a chaque image
+        // one fixed star changes brightness on every frame
         ldx scint: #0
         dex
         bpl !+
@@ -535,7 +535,7 @@ sprites: {
 vitet:  .byte 60,180,100,240,60,140,220,80
 bitsp:  .byte 1,2,4,8,16,32,64,128
 eclat:  .byte 6,6,4,3,1,3,4,6
-// hors de la grille 16 x 16 (colonnes 12 a 27)
+// outside the 16 x 16 grid (columns 12 to 27)
 .var etc_ = List()
 .for (var i=0;i<NET;i++) {
   .var c = mod(i*7+floor(i/3)*5,24)
@@ -543,7 +543,7 @@ eclat:  .byte 6,6,4,3,1,3,4,6
 }
 etl:    .fill NET, <($d800+etc_.get(i))
 eth:    .fill NET, >($d800+etc_.get(i))
-// Pose les etoiles fixes dans l'ecran 16 x 16 : codes 1, 17, 14, 30 du jeu dessine, coins jamais touches par les figures
+// Put the fixed stars on the 16 x 16 screen: codes 1, 17, 14, 30 of the drawn charset, corners the shapes never touch
 pose_etoiles: {
         ldx #NET-1
 !:      lda etl,x
@@ -592,7 +592,7 @@ pose_etoiles: {
         dex
         bpl !-
         lda #$ff
-        sta $d01b                // derriere les figures
+        sta $d01b                // behind the shapes
         rts
 codet:  .byte 1,17,14,30
 coulet: .byte 11,14,12,1,6,12,15,11
@@ -600,8 +600,8 @@ departs: .byte 20,130,75,160,45,100,10,145
 hautet: .fill 8, 51+i*19
 }
 
-// ------------------------------------------------------------------ couleurs et fondus
-// pal -> palf (assombri fade fois) -> registres
+// ------------------------------------------------------------------ colours and fades
+// pal -> palf (darkened fade times) -> registers
 registres: {
         ldx #3
 !c:     lda pal,x
@@ -623,13 +623,13 @@ registres: {
         lda partie
         cmp #1
         bne !+
-        ldx palf+2               // formes pleines : la teinte vive pour la grande figure
+        ldx palf+2               // solid shapes: the bright shade goes to the large shape
         ldy palf+1
 !:      stx coul1
         sty coul2
         rts
 }
-// repeint la rangee X (0-19) de la RAM couleur ; X conserve
+// repaint row X (0-19) of colour RAM; X preserved
 rangee: {
         stx t0
         lda rang40,x
@@ -666,12 +666,12 @@ applique: {
         sta rangs
         rts
 }
-// Fondu enchaine d'une palette a l'autre : 4 etapes de 6 images. La RAM couleur est repeinte par 4 rangees a la fois
-// pour ne pas casser la cadence.
+// Cross-fade from one palette to another: 4 steps of 6 frames. Colour RAM is repainted 4 rows at a time
+// so that the frame rate holds.
 enchaine: {
         lda rangs
         beq !etape+
-        lda partie               // formes et 3D : repeint par echange, dans le temps libre
+        lda partie               // shapes and 3D: repainted by echange, in the spare time
         bne !fin+
 peindre: ldy #4
         sty t1
@@ -741,7 +741,7 @@ peindre: ldy #4
 }
 rangcol: .byte 1,1,1,1,1,2,2,3,3,3,3,3,3,2,2,1,1,1,1,1
 
-// un cran de fondu toutes les 5 images au plus
+// one fade step every 5 frames at most
 fondu: {
         lda fade
         cmp fadeb
@@ -763,8 +763,8 @@ fondu: {
 !fin:   rts
 }
 
-// Palette suivante : pas impair tire au demarrage, donc les 32 palettes passent toutes avant de revenir.
-// palette_nette : tout de suite ; palette_douce : par le fondu enchaine.
+// Next palette: odd step drawn at start, so all 32 palettes are shown before any comes back.
+// palette_nette: at once; palette_douce: through the cross-fade.
 palette_nette: {
         jsr tirer_palette
         ldx #6
@@ -795,7 +795,7 @@ tirer_palette: {
         sta palnum
         jsr alea
         and #$0e
-        ora #$09                 // 9, 11, 13 ou 15
+        ora #$09                 // 9, 11, 13 or 15
         sta palpas
 !:      clc
         adc palnum
@@ -810,7 +810,7 @@ tirer_palette: {
         sta palc+2
         lda palC,x
         sta palc+3
-        txa                      // barres du defilement : une autre palette
+        txa                      // scroller bars: another palette
         eor #21
         tax
         lda palA,x
@@ -821,7 +821,7 @@ tirer_palette: {
         sta palc+6
         rts
 }
-// degrade symetrique sur 16 lignes, 4 fois
+// symmetric gradient over 16 lines, 4 times
 barres: {
         lda pal+4
         ldy #0
@@ -848,7 +848,7 @@ bande:  sta bars,y
         sta bars+1,y
         pha
         tya
-        eor #14                  // symetrique : 14-y
+        eor #14                  // symmetric: 14-y
         tay
         pla
         sta bars,y
@@ -856,7 +856,7 @@ bande:  sta bars,y
         rts
 }
 
-// ------------------------------------------------------------------ afficheur : parametres de la figure
+// ------------------------------------------------------------------ display: parameters of the shape
 maj_hud: {
         lda hud
         bne !+
@@ -941,7 +941,7 @@ oct:    pha
 !p:     sta SCRT+24*40+5,x
         rts
 }
-// nom du tableau (X = 0, 14, 28)
+// scene name (X = 0, 14, 28)
 nom_partie: {
         ldy #0
 !:      lda t_noms,x
@@ -952,8 +952,8 @@ nom_partie: {
         bne !-
         rts
 }
-//             0         1         2         3
-//             0123456789012345678901234567890123456789
+//            0         1         2         3
+//            0123456789012345678901234567890123456789
 t_hud:  .text "M=00  N1=00.0   N2=00.0   N3=00.0       "
 .errorif t_hud+40 != *, "hud"
 t_bas:  .text "SEED 0000     SHAPE 000                 "

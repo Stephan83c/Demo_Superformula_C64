@@ -1,14 +1,14 @@
-// page zero ($02-$8F) et variables ($C300-)
+// zero page ($02-$8F) and variables ($C300-)
 .const ZPDEB=$02
 .const ZPFIN=$90
 .pc = $02 "ZP" virtual
 rnd:    .word 0
-// multiplication signee : m1 = SQ+(b+128), m2 = SQ+(128-b)
+// signed multiply: m1 = SQ+(b+128), m2 = SQ+(128-b)
 m1:     .word 0
 m2:     .word 0
 n1p:    .word 0
 n2p:    .word 0
-q1p:    .word 0          // reservee a l'IRQ
+q1p:    .word 0          // reserved for the IRQ
 q2p:    .word 0
 cp:     .word 0
 p0:     .byte 0
@@ -31,17 +31,17 @@ err:    .byte 0
 ei:     .byte 0
 npt:    .byte 0
 bufhi:  .byte 0
-image:  .byte 0          // compteur d'images (IRQ)
+image:  .byte 0          // frame counter (IRQ)
 vu:     .byte 0
-temps:  .byte 0          // phase du tunnel
+temps:  .byte 0          // tunnel phase
 rot:    .byte 0
 rot2:   .byte 0
 rotspr: .byte 0
 vtemps: .byte 0
 vrot:   .byte 0
-battement: .byte 0       // 7 a chaque grosse caisse, puis descend
-// forme
-etat:   .byte 0          // 0 tirer, 1 points, 2 normaliser, 3 pret
+battement: .byte 0       // 7 on every bass drum, then counts down
+// shape
+etat:   .byte 0          // 0 pick, 1 points, 2 normalise, 3 ready
 kk:     .byte 0
 phl:    .byte 0
 phh:    .byte 0
@@ -52,12 +52,12 @@ l1h:    .byte 0
 suml:   .byte 0
 sumh:   .byte 0
 rmin:   .byte 0
-morph:  .byte 0          // 0 = repos, sinon avance 1..96
+morph:  .byte 0          // 0 = idle, else progress 1..96
 mdern:  .byte 0
 mbar:   .byte 0
 mslice: .byte 0
 im0:    .byte 0
-// IRQ / musique
+// IRQ / music
 it0:    .byte 0
 it1:    .byte 0
 it2:    .byte 0
@@ -70,8 +70,8 @@ jring:  .byte 0
 sj:     .byte 0
 nit:    .byte 0
 cs:     .byte 0
-vum:    .byte 0          // derniere image traitee par le tunnel
-fr:     .byte 0          // pente des aretes (8.8)
+vum:    .byte 0          // last frame handled by the tunnel
+fr:     .byte 0          // edge slope (8.8)
 sl:     .byte 0
 sh:     .byte 0
 pas:    .byte 0
@@ -80,19 +80,19 @@ rota:   .byte 0
 ty:     .byte 0
 lp:     .word 0
 seuil:  .byte 0
-e1p:    .word 0          // echelle
+e1p:    .word 0          // scale
 e2p:    .word 0
-tp:     .word 0          // texte de l'introduction (cp sert au fondu)
-.errorif * > ZPFIN, "page zero pleine"
+tp:     .word 0          // introduction text (cp is used by the fade)
+.errorif * > ZPFIN, "zero page full"
 
 .const VARS=$c300
 .pc = VARS "Variables" virtual
-Tt:     .fill 256,0      // table du tunnel (2 x 128)
-LL:     .fill 128,0      // log du rayon
-rcur:   .fill 128,0      // rayon courant (0..125)
+Tt:     .fill 256,0      // tunnel table (2 x 128)
+LL:     .fill 128,0      // log of the radius
+rcur:   .fill 128,0      // current radius (0..125)
 rA:     .fill 128,0
 rB:     .fill 128,0
-rN:     .fill 128,0      // forme suivante
+rN:     .fill 128,0      // next shape
 rD:     .fill 128,0      // rB-rA+128
 Gl:     .fill 128,0
 Gh:     .fill 128,0
@@ -102,19 +102,19 @@ ax:     .fill 40,0
 by:     .fill 40,0
 bz:     .fill 40,0
 force:  .byte 0
-// reglages selon la norme (50 ou 60 Hz)
-entrees: .fill 8,0       // page 1 des deux remplisseurs et des deux effaceurs
-.errorif floor(entrees/256) != floor((entrees+7)/256), "jmp indirect a cheval sur deux pages"
-echext: .byte 0          // echelle de la grande figure, de la petite
+// settings that depend on the video standard (50 or 60 Hz)
+entrees: .fill 8,0       // page 1 of the two fillers and of the two clearers
+.errorif floor(entrees/256) != floor((entrees+7)/256), "indirect jmp crosses a page"
+echext: .byte 0          // scale of the large shape, of the small one
 echint: .byte 0
-merid:  .byte 0          // meridiens de la 3D - 1
-nlist3: .byte 0          // liste de points de la 3D
+merid:  .byte 0          // 3D meridians - 1
+nlist3: .byte 0          // 3D point list
 ciel:   .byte 0
-klc:    .fill 64,0       // liste active : rang du rayon, angle
+klc:    .fill 64,0       // active list: radius index, angle
 alc:    .fill 64,0
 nlist:  .byte 0
 plist:  .byte 0
-listn:  .byte 0          // liste chargee
+listn:  .byte 0          // list currently loaded
 vud:    .byte 0
 bars:   .fill 64,0
 motif:  .fill 32,0
@@ -122,17 +122,17 @@ barpat: .fill 32,0
 arppat: .fill 16,0
 arpseq: .fill 4,0
 prog:   .fill 4,0
-pal:    .fill 7,0        // couleurs courantes : 0-3 decor, 4-6 barres
-pald:   .fill 7,0        // depart du fondu enchaine
-palc:   .fill 7,0        // arrivee
-trans:  .byte 0          // 0 repos, 1..4 etape du fondu enchaine
+pal:    .fill 7,0        // current colours: 0-3 scene, 4-6 raster bars
+pald:   .fill 7,0        // cross-fade start
+palc:   .fill 7,0        // cross-fade end
+trans:  .byte 0          // 0 idle, 1..4 cross-fade step
 transt: .byte 0
-rangs:  .byte 0          // rangees de RAM couleur encore a repeindre
+rangs:  .byte 0          // colour RAM rows still to repaint
 palf:   .fill 4,0
 palnum: .byte 0
 palpas: .byte 0
 fade:   .byte 0
-fadeb:  .byte 0          // but du fondu
+fadeb:  .byte 0          // fade target
 fadet:  .byte 0
 haut18: .byte 0
 haut16: .byte 0
@@ -146,11 +146,11 @@ bar0:   .byte 0
 mode3d: .byte 0
 norme:  .byte 0
 nfig:   .byte 0
-pm:     .byte 0          // parametres de la forme en calcul
+pm:     .byte 0          // parameters of the shape being computed
 pk1:    .byte 0
 pk2:    .byte 0
 pk3:    .byte 0
-am:     .byte 0          // parametres affiches
+am:     .byte 0          // parameters on display
 ak1:    .byte 0
 ak2:    .byte 0
 ak3:    .byte 0
@@ -162,15 +162,15 @@ moitie: .byte 0
 barsrc: .byte 0
 tex:    .byte 0
 echelle: .byte 0
-cadence: .byte 0         // images par dessin (mesure)
-// musique
+cadence: .byte 0         // frames per drawing (measured)
+// music
 mtick:  .byte 0
 mstep:  .byte 0
 mnext:  .byte 0
 mbars:  .byte 0
 mchord: .byte 0
 mkey:   .byte 0
-mniv:   .byte 0          // bits : 1 caisse 2 basse 4 arpege 8 melodie 16 caisse claire 32 charley
+mniv:   .byte 0          // bits: 1 bass drum 2 bass 4 arpeggio 8 melody 16 snare 32 hi-hat
 ev1:    .byte 0
 ev2:    .byte 0
 ev3:    .byte 0
@@ -193,9 +193,9 @@ leadp:  .byte 0
 arpv:   .byte 0
 arpt:   .byte 0
 filth:  .byte 0
-sprx:   .fill 8,0        // etoiles : position / 2
+sprx:   .fill 8,0        // stars: position / 2
 sprf:   .fill 8,0
 graine0: .word 0
 VARSFIN:
-.errorif VARSFIN > GRAINE, "variables trop longues"
-.label seed0 = $02a7     // passage de la graine avant la mise a zero
+.errorif VARSFIN > GRAINE, "variables too long"
+.label seed0 = $02a7     // carries the seed across the variable clear

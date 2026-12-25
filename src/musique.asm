@@ -1,11 +1,11 @@
-// ------------------------------------------------------------------ musique composee a partir de la graine
-//  Mineur naturel, 125 a la noire, 16 doubles croches de 6 images par mesure, 4 accords en boucle.
-//  Voix 1 : batterie + basse   Voix 2 : nappe en arpege   Voix 3 : melodie seule, avec glisse, vibrato et echo
-//  Seule la voix 1 est coupee net avant une note ; les voix 2 et 3 gardent leur extinction (son moins sec).
+// ------------------------------------------------------------------ music composed from the seed
+// Natural minor, quarter note = 125, 16 sixteenth notes of 6 frames per bar, 4 looping chords.
+// Voice 1: drums + bass   Voice 2: arpeggiated pad   Voice 3: melody alone, with glide, vibrato and echo
+// Only voice 1 is cut dead before a note; voices 2 and 3 keep their release (a less dry sound).
 .const TEMPO=6
 .const NPROG=8
 mus_init: {
-        // horloge du SID plus rapide en 60 Hz : frequences x 247/256 pour garder la hauteur
+        // the SID clock is faster at 60 Hz: frequencies x 247/256 to keep the pitch
         lda norme
         bne !fin+
         ldy #95
@@ -30,7 +30,7 @@ mus_init: {
         bpl !-
         lda #$1f
         sta $d418
-        lda #$86                 // voix 2 et 3 dans le filtre, resonance moderee
+        lda #$86                 // voices 2 and 3 through the filter, moderate resonance
         sta $d417
         lda #12
         jsr aleamod
@@ -41,11 +41,11 @@ mus_init: {
         sta mbars
         lda #15
         sta mstep
-        lda #$ff                 // la 1re mesure sera la mesure 0
+        lda #$ff                 // the 1st bar will be bar 0
         sta mbars
         rts
 }
-// nouvelle grille, nouveaux motifs (appele aussi toutes les 32 mesures, hors IRQ impossible : court, ~3 000 cycles)
+// new chord sequence, new patterns (also called every 32 bars, from the IRQ: kept short, ~3,000 cycles)
 compose: {
         lda #NPROG
         jsr aleamod
@@ -59,7 +59,7 @@ compose: {
         iny
         cpy #4
         bne !-
-        // basse : une rythmique parmi 4
+        // bass: one rhythm out of 4
         jsr alea
         and #3
         asl
@@ -110,10 +110,10 @@ compose: {
         tax
         lda vitarp,x
         sta arpv
-        // melodie : deux phrases de 16 pas ; temps forts sur l'accord, temps faibles par degres voisins
+        // melody: two 16-step phrases; strong beats on the chord, weak beats by neighbouring degrees
         ldx #0
         lda #4
-        sta mt2                  // degre precedent
+        sta mt2                  // previous degree
 !phrase: jsr alea
         and #7
         asl
@@ -138,12 +138,12 @@ compose: {
         lsr
         lda mt2
         bcs !haut+
-        sbc #0                   // C=0 : -1
+        sbc #0                   // C=0: -1
         cmp #1
         bcs !mis+
         lda #2
         bne !mis+
-!haut:  adc #0                   // C=1 : +1
+!haut:  adc #0                   // C=1: +1
         cmp #11
         bcc !mis+
         lda #8
@@ -173,7 +173,7 @@ mus_joue: {
 !:      jmp modulations
 }
 
-// deux images avant le pas suivant : choisir les notes, couper les voix concernees
+// two frames before the next step: choose the notes, cut the voices concerned
 prepare: {
         lda mstep
         clc
@@ -189,7 +189,7 @@ prepare: {
         cpx #0
         beq !+
         stx mt2
-        jsr compose              // tous les 32 : nouvelle composition, meme tonalite
+        jsr compose              // every 32: new composition, same key
         ldx mbars
         inx
 !:      txa
@@ -204,7 +204,7 @@ prepare: {
         sta ev2
         sta ev3
         sta evh
-        // voix 1 : caisse claire, sinon grosse caisse, sinon basse (avec ou sans charley)
+        // voice 1: snare, else bass drum, else bass (with or without hi-hat)
         lda mniv
         and #16
         beq !gc+
@@ -212,7 +212,7 @@ prepare: {
         and #7
         cmp #4
         beq !cc+
-        lda mbars                // roulement en fin de phrase de 8 mesures
+        lda mbars                // drum roll at the end of an 8-bar phrase
         and #7
         cmp #7
         bne !gc+
@@ -242,7 +242,7 @@ prepare: {
         bne !mis+
 !:      lda evh
         beq !v2+
-        lda #$83                 // charley seul
+        lda #$83                 // hi-hat alone
 !mis:   sta ev1
 !v2:    lda mniv
         and #4
@@ -268,7 +268,7 @@ prepare: {
         sta $d405
         sta $d406
         sta inst1
-!:      lda ev2                  // porte fermee, extinction longue : la note ne disparait pas
+!:      lda ev2                  // gate off, long release: the note does not vanish
         beq !+
         lda #$40
         sta $d40b
@@ -293,7 +293,7 @@ declenche: {
         bcc !basse+
         and #3
         tax
-        inx                      // 2 grosse caisse, 3 caisse claire, 4 charley
+        inx                      // 2 bass drum, 3 snare, 4 hi-hat
         stx inst1
         lda adbat-2,x
         sta $d405
@@ -304,7 +304,7 @@ declenche: {
         lda #7
         sta battement
         bne !v2+
-!basse: // 1 = fondamentale, 2 = octave, 3 = quinte
+!basse: // 1 = root, 2 = octave, 3 = fifth
         tay
         lda mchord
         clc
@@ -327,7 +327,7 @@ declenche: {
         sta inst1
 !v2:    lda ev2
         beq !v3+
-        lda #$3b                 // attaque douce, longue extinction
+        lda #$3b                 // soft attack, long release
         sta $d40c
         lda #$6b
         sta $d40d
@@ -335,7 +335,7 @@ declenche: {
         sta $d40b
 !v3:    lda ev3
         beq !fin+
-        // melodie : degre au-dessus de l'accord (accords graves replies)
+        // melody: degree above the chord (low chords folded up)
         lda mchord
         cmp #4
         bcc !+
@@ -343,14 +343,14 @@ declenche: {
         clc
 !:      adc ev3
         clc
-        adc #6                   // -1 + 7 : jamais negatif
+        adc #6                   // -1 + 7: never negative
         tax
         lda gamme,x
         clc
         adc mkey
         adc #43
         ldx leadn
-        stx leadp                // note precedente, pour l'echo
+        stx leadp                // previous note, for the echo
         bne !+
         sta leadp
 !:      sta leadn
@@ -367,9 +367,9 @@ declenche: {
 !fin:   rts
 }
 
-// a chaque image
+// on every frame
 modulations: {
-        // ---- voix 1
+        // ---- voice 1
         lda pwl
         sta $d402
         lda pwh
@@ -378,7 +378,7 @@ modulations: {
         bcc !+
         eor #7
 !:      adc #4
-        sta $d403                // largeur mouvante : basse plus ronde
+        sta $d403                // moving pulse width: rounder bass
         ldx inst1
         beq !v2+
         ldy age1
@@ -387,7 +387,7 @@ modulations: {
         dec age1
 !:      dex
         bne !bat+
-        cpy #0                   // basse : premiere image en bruit si charley
+        cpy #0                   // bass: first frame is noise when there is a hi-hat
         bne !son+
         lda evh
         beq !son+
@@ -412,7 +412,7 @@ modulations: {
         sta $d401
         lda batw,y
         sta $d404
-!v2:    // ---- voix 2 : nappe en arpege
+!v2:    // ---- voice 2: arpeggiated pad
         dec arpt
         bpl !+
         lda arpv
@@ -445,7 +445,7 @@ modulations: {
         and #15
         cmp #8
         bcc !+
-        eor #15                  // aller-retour
+        eor #15                  // back and forth
 !:      adc #3
         sta $d40a
         and #7
@@ -454,7 +454,7 @@ modulations: {
         lda pwl
         eor #$80
         sta $d410
-        // filtre : lente respiration, se referme sous la grosse caisse (effet de pompe)
+        // filter: slow breathing, closes under the bass drum (pumping effect)
         inc filt
         bne !+
         inc filth
@@ -471,7 +471,7 @@ modulations: {
         sec
         sbc pompe,x
         sta $d416
-        // ---- voix 3 : melodie
+        // ---- voice 3: melody
         lda inst3
         bne !+
         rts
@@ -479,9 +479,9 @@ modulations: {
         cpx #72
         bcs !tenue+
         inc age3
-        // echo a 3 pas (18 images) : la note precedente revient, plus faible a chaque fois
+        // echo at 3 steps (18 frames): the previous note comes back, softer every time
         txa
-        beq !cour+               // debut : viser la note (glisse)
+        beq !cour+               // start: aim at the note (glide)
         cpx #18
         beq !e1+
         cpx #27
@@ -492,7 +492,7 @@ modulations: {
         beq !cour+
         cpx #60
         bne !tenue+
-        lda leadw                // extinction finale, longue
+        lda leadw                // final release, long
         and #$fe
         sta $d412
         jmp !tenue+
@@ -507,14 +507,14 @@ modulations: {
         sta fcible
         lda freqh,x
         sta fcible+1
-        lda age3                 // echo : saut net, seul le debut d'une note glisse
+        lda age3                 // echo: clean jump, only the start of a note glides
         cmp #2
         bcc !tenue+
         lda fcible
         sta flead
         lda fcible+1
         sta flead+1
-!tenue: // glisse courte : la moitie de l'ecart par image
+!tenue: // short glide: half of the gap per frame
         lda fcible
         sec
         sbc flead
@@ -522,13 +522,13 @@ modulations: {
         lda fcible+1
         sbc flead+1
         sta mt1
-        cmp #$80                 // /2 signe
+        cmp #$80                 // signed /2
         ror mt1
         ror mt0
         lda mt0
         ora mt1
         bne !+
-        lda fcible               // arrive : pile sur la note
+        lda fcible               // arrived: exactly on the note
         sta flead
         lda fcible+1
         sta flead+1
@@ -539,7 +539,7 @@ modulations: {
         lda flead+1
         adc mt1
         sta flead+1
-        // vibrato leger (3 a 4 centiemes de demi-ton), seulement sur les notes tenues
+        // light vibrato (3 to 4 cents), on held notes only
         lda #0
         sta mt0
         lda age3
@@ -576,7 +576,7 @@ modulations: {
         rts
 }
 
-// ------------------------------------------------------------------ donnees
+// ------------------------------------------------------------------ data
 progs:  .byte 0,5,2,6,  0,3,5,4,  0,6,5,6,  0,2,6,3,  0,4,5,3,  5,6,0,0,  0,5,3,4,  0,0,5,6
 gamme:  .fill 28, floor(i/7)*12 + List().add(0,2,3,5,7,8,10).get(mod(i,7))
 bdeg:   .byte 0,7,4
@@ -593,10 +593,10 @@ rythmes: .byte %10010010,%10001000, %10001010,%00101000, %10100010,%10100000, %1
         .byte %10010000,%10010100, %10101010,%10000000, %10000000,%10100010, %10010010,%01001010
 forts:  .byte 1,3,5,8,5,3,8,10
 ondes:  .byte $21,$41
-vitarp: .byte 1,2,5,5             // images par note - 1 : 5 = une note par pas
+vitarp: .byte 1,2,5,5             // frames per note - 1: 5 = one note per step
 vibn:   .byte 0,1,2,1,0,1,2,1
 pompe:  .byte 0,6,12,20,28,36,44,50
-adbat:  .byte $0a,$0a,$04         // grosse caisse, caisse claire, charley
+adbat:  .byte $0a,$0a,$04         // bass drum, snare, hi-hat
 srbat:  .byte $09,$0a,$05
 rangbat: .byte 0,12,24
 batf:   .byte $30,$18,$11,$0d,$0a,$08,$07,$06,$05,$05,$04,$04

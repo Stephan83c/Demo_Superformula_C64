@@ -1,7 +1,7 @@
-# Demo SUPERFORMULE (C64, Kick Assembler)
+# SUPERFORMULA demo (C64, Kick Assembler)
 KICKASS ?= $(HOME)/KickAssembler/KickAss.jar
 CHARGEN ?= $(HOME)/.local/share/vice/C64/chargen-901225-01.bin
-# reglages personnels (adresse de l'Ultimate...) : local.mk, non versionne
+# personal settings (address of the Ultimate...): local.mk, not versioned
 -include local.mk
 ULTIMATE ?= c64-ultimate.local
 SRC = $(wildcard src/*.asm)
@@ -17,7 +17,7 @@ build/police.bin: tools/police.py
 vice: build/superformula.prg
 	x64sc -autostartprgmode 1 -autostart $<
 
-# Envoie et lance la demo sur le C64 Ultimate
+# Send the demo to the C64 Ultimate and run it
 deploy: build/superformula.prg
 	curl -sS -X POST --data-binary @$< http://$(ULTIMATE)/v1/runners:run_prg
 

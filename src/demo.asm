@@ -1,17 +1,23 @@
-// ============================================================================
-//  SUPERFORMULA : demo C64 (50 et 60 Hz, 1 MHz). Tout est tire au hasard au demarrage :
-//  figures (superformule de J. Gielis), couleurs, ordre des tableaux, musique.
-//  Avec l'aide de Claude.
-// ============================================================================
-//  Carte memoire ($01 = $35 : ROM coupees, E/S visibles)
-//   $0801-$3FFF  code, tables, musique
-//   $4000 jeu du tunnel   $4800 police   $5000/$5800 jeux dessines (double tampon)
-//   $6000 ecran tunnel    $6400 ecran 16x16   $6800 ecran texte   $6C00 sprites
-//   $7000-$88FF  tunnel deroule (800 cases)
-//   $8900-$9FFF  tables des figures (listes de points, pentes)
-//   $A000-$C1FF  remplissage EOR deroule (fabrique au demarrage)
-//   $E000-$FEFF  effacement deroule (fabrique au demarrage)
-//   $C300-$C9FF  variables     $CFF0 graine conservee d'un lancement a l'autre
+//============================================================================
+// SUPERFORMULA: C64 demo (50 and 60 Hz, 1 MHz). Everything is drawn at random at start:
+// shapes (J. Gielis' superformula), colours, order of the scenes, music.
+// Made with the help of Claude.
+//============================================================================
+// Memory map ($01 = $35: ROMs off, I/O visible)
+//  $0801-$3FFF  code, tables, music
+//  $4000 tunnel charset  $4800 font     $5000/$5800 drawn charsets (double buffer)
+//  $6000 tunnel screen   $6400 16x16 screen  $6800 text screen   $6C00 sprites
+//  $7000-$88FF  unrolled tunnel (800 cells)
+//  $8900-$9FDF  shape tables (point lists, slopes)
+//  $9FE0-$C1FF  unrolled EOR fill (built at start)
+//  $E000-$FEFF  unrolled clear (built at start)
+//  $C300-$C9FF  variables     $CFF0 seed kept from one run to the next
+//  Label names are in French. Glossary:
+//   aretes edges      battement beat     ciel sky          couleur colour    defile scroller
+//   echange swap      efface/vide clear  forme/figure shape  fondu fade      graine seed
+//   hasard randomness image frame        mesure bar        musique music     norme video standard
+//   partie scene      plein solid        police font       rayon radius      remplit fill
+//   tirer pick        tranche slice      alea random byte
 .encoding "screencode_upper"
 .const CHARP=$4000
 .const BUFA=$5000
@@ -25,12 +31,12 @@
 .const VIDEA=$e000
 .const VIDEB=$ea00
 .const GRAINE=$cff0
-.const D018P=$80          // ecran $6000, jeu $4000
-.const D018I=$82          // ecran $6000, police (intro)
+.const D018P=$80          // screen $6000, charset $4000
+.const D018I=$82          // screen $6000, font (intro)
 .const D018A=$94
 .const D018B=$96
 .const D018T=$a2
-.const NBARS=16           // duree d'un tableau, en mesures
+.const NBARS=16           // length of a scene, in bars
 
 #import "zp.asm"
 .pc = $0801 "BASIC"
@@ -41,7 +47,7 @@ debut:
         cld
         ldx #$ff
         txs
-        jsr graine_init          // KERNAL et CIA encore en marche
+        jsr graine_init          // KERNAL and CIAs still running
         lda #$7f
         sta $dc0d
         sta $dd0d
@@ -55,7 +61,7 @@ debut:
         sta $d020
         sta $d021
         sta $d01a
-        // variables a zero (la RAM du C64U garde le programme precedent)
+        // clear the variables (the C64U keeps the previous program in RAM)
         tax
 !:      .for (var p=VARS;p<VARSFIN;p+=256) sta p,x
         cpx #ZPFIN
@@ -73,10 +79,10 @@ debut:
         sta norme
         lda $dd00
         and #$fc
-        ora #2                   // banque VIC 1
+        ora #2                   // VIC bank 1
         sta $dd00
         jsr init_tables
-        jsr gen_fill             // avant init_ecrans, qui efface les tampons
+        jsr gen_fill             // before init_ecrans, which clears the buffers
         jsr init_ecrans
         jsr mus_init
         jsr hex_graine
